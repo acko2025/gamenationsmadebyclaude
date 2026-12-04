@@ -285,7 +285,7 @@ function buildWorld(params) {
   if (isRealMap(mapType) && params.borders && params.borders !== 'modern') histYear = params.borders === 'auto' ? ERA_HIST_YEAR[era] : +params.borders;
   G.histYear = histYear;
   G.seed = seed; G.mapType = mapType; G.era = era; G.startYear = histYear && Math.abs(histYear - ERAS[era].year) < 160 ? histYear : ERAS[era].year; G.day = 0;
-  G.countries = []; G.divs = []; G.battles = []; G.wars = []; G.notes = []; G.popups = []; G.orgs = []; G._coastals = null; G.diplo = { rel: {}, treaties: [], truces: {} };
+  G.countries = []; G.divs = []; G.battles = []; G.wars = []; G.notes = []; G.news = []; G.popups = []; G.orgs = []; G._coastals = null; G.diplo = { rel: {}, treaties: [], truces: {} };
   G.nextId = 1; G.prices = Object.assign({}, RES_PRICE); G.player = -1;
   G.geo = generateGeometry(seed, mapType, histYear);
   const rng = mulberry32(seed + 1234);
@@ -669,7 +669,7 @@ function tickEconomy(c, bonus) {
         c.rp = 0; c.techs.push(T.id); c.researching = null;
         const oldEra = c.era; c.era = countryEra(c);
         noteFor(c.id, 'research', `Research complete: ${T.name}.`);
-        if (c.era > oldEra) { setupTemplates(c); if (isHuman(c.id)) popupFor(c.id, 'A New Age', `${c.name} has entered the ${ERAS[c.era].name}. New buildings, units and division templates are available.`, null, true); else note('world', `${c.name} has entered the ${ERAS[c.era].name}.`); }
+        if (c.era > oldEra) { setupTemplates(c); if (typeof news === 'function') news('era', { cid: c.id, era: c.era }); if (isHuman(c.id)) popupFor(c.id, 'A New Age', `${c.name} has entered the ${ERAS[c.era].name}. New buildings, units and division templates are available.`, null, true); else note('world', `${c.name} has entered the ${ERAS[c.era].name}.`); }
         if (['t_tanks1', 't_tanks2', 't_tanks3', 't_mbt', 't_hover', 't_railgun'].includes(T.id) && c.ai) autoDesign(c);
       }
     }
@@ -823,6 +823,7 @@ function spawnRebellion(c, p) {
   updateCountryAggregates();
   declareWar(r.id, c.id, 'Rebellion', true);
   note('world', `Rebellion! ${r.name} has risen against ${c.name} in ${p.name}.`, p.id);
+  if (typeof news === 'function') news('rebellion', { r: r.id, c: c.id, p: p.id });
   if (isHuman(c.id)) popupFor(c.id, 'Civil Unrest Erupts', `Rebels have seized ${take.map(q => q.name).join(', ')} and proclaimed ${r.name}. Crush the rebellion or negotiate peace.`, null, true);
 }
 
@@ -1206,10 +1207,12 @@ function checkCapitulation(cid) {
   if (held / tot < (capLost ? 0.5 : 0.25)) capitulate(c);
 }
 function capitulate(c) {
+  if (c.immortal) return; // "Country alive" cheat: this nation never surrenders
   for (const w of G.wars.filter(w => w.att.includes(c.id) || w.def.includes(c.id))) {
     if (w.cap.includes(c.id)) continue;
     w.cap.push(c.id);
     note('world', `${c.name} has capitulated!`, c.capital, null);
+    if (typeof news === 'function') news('capitulate', { cid: c.id, w });
     for (const d of G.divs.filter(d => d.owner === c.id)) G.divs = G.divs.filter(x => x !== d);
     const side = w.att.includes(c.id) ? w.att : w.def;
     if (side.every(x => w.cap.includes(x) || !C(x).alive)) concludeWarByCapitulation(w, side === w.att ? 'def' : 'att');
@@ -1260,8 +1263,10 @@ function launchNuke(c, p) {
   const victim = atWar(c.id, p.controller) ? p.controller : atWar(c.id, p.owner) ? p.owner : -1;
   if (victim < 0) return 'You can only strike a country you are at war with.';
   c.equip.nukes -= 1;
+  const zone = [p, ...p.neighbors.map(n => G.provs[n])], popBefore = zone.reduce((s, q) => s + q.pop, 0);
   detonate(p, 1);
   for (const n of p.neighbors) detonate(G.provs[n], 0.35);
+  const dead = popBefore - zone.reduce((s, q) => s + q.pop, 0);
   p.fallout = G.day + 730;
   // the world recoils: every nation's opinion falls, your own people are shaken, the victim's will to fight breaks
   for (const o of G.countries) if (o.alive && o.id !== c.id) relAdd(o.id, c.id, o.id === victim ? -100 : -40);
@@ -1270,6 +1275,7 @@ function launchNuke(c, p) {
   (G.blasts = G.blasts || []).push({ prov: p.id, t: typeof performance !== 'undefined' ? performance.now() : 0 });
   G.mapUrgent = true;
   note('world', `NUCLEAR STRIKE: ${c.name} has destroyed ${p.name} in ${v.name} with a nuclear weapon.`, p.id);
+  if (typeof news === 'function') news('nuke', { a: c.id, v: victim, p: p.id, dead });
   if (isHuman(victim) && victim !== c.id) popupFor(victim, 'Nuclear Attack', `${c.name} has struck ${p.name} with a nuclear weapon. The city lies in ruins, the surrounding provinces are damaged, and fallout will poison the land for two years.`, null, true);
   return null;
 }
@@ -1322,6 +1328,7 @@ function declareWar(a, b, reason, silent) {
   G.wars.push(w);
   ca.lastWar = G.day; cb.lastWar = G.day;
   note('world', `${ca.name} has declared war on ${cb.name}${reason ? ' (' + reason + ')' : ''}.`, cb.capital);
+  if (typeof news === 'function') news('war', { a, b, reason, att, def, neutral });
   if (neutral.length) noteAll([a, b], 'diplo', `${neutral.map(x => C(x).name).join(', ')} ${neutral.length > 1 ? 'are' : 'is'} bound to both sides and will stay neutral.`);
   if (!silent) for (const h of [...att, ...def]) {
     if (h === a || !isHuman(h)) continue;
@@ -1375,6 +1382,7 @@ function makePeace(w, terms) {
   for (const a of w.att) for (const b of w.def) { G.diplo.truces[pairKey(a, b)] = G.day + 730; relAdd(a, b, 20); }
   for (const c of G.countries) if (c.alive && !G.provs.some(p => p.owner === c.id)) killCountry(c);
   note('world', `Peace has been signed, ending the ${w.name}.`);
+  if (typeof news === 'function') news('peace', { w, terms });
   updateCountryAggregates();
   G.mapDirty = true;
 }
@@ -1391,6 +1399,19 @@ function relocateCapital(c) {
   c.capital = mine[0].id;
 }
 function killCountry(c) {
+  // "Country alive" cheat: instead of vanishing, the nation clings on to its capital
+  if (c.immortal && !G.editorMode && G.provs[c.capital]) {
+    const p = G.provs[c.capital], prev = C(p.owner);
+    p.owner = p.controller = c.id; p.siege = null; markDirty(p);
+    for (const d of G.divs) if (d.prov === p.id && d.owner !== c.id) sendHome(d);
+    if (prev && prev.alive && prev.id !== c.id) {
+      if (prev.capital === p.id) relocateCapital(prev);
+      if (!G.provs.some(q => q.owner === prev.id)) killCountry(prev);
+    }
+    note('world', `${c.name} refuses to fall and holds on to ${p.name}.`, p.id);
+    updateCountryAggregates();
+    return;
+  }
   c.alive = false;
   G.divs = G.divs.filter(d => d.owner !== c.id);
   G.diplo.treaties = G.diplo.treaties.filter(t => t.a !== c.id && t.b !== c.id);
@@ -1399,6 +1420,7 @@ function killCountry(c) {
   for (const s of G.countries) if (s.overlord === c.id) s.overlord = -1;
   for (const o of [...(G.orgs || [])]) if (o.members.includes(c.id)) removeFromOrg(o, c.id);
   note('world', `${c.name} has ceased to exist.`);
+  if (typeof news === 'function') news('fallen', { cid: c.id });
   if (c.id === G.player && window.UIHooks) UIHooks.gameOver();
 }
 function releaseNation(provIds, name, over) {
@@ -1417,6 +1439,7 @@ function releaseNation(provIds, name, over) {
   for (const o of G.countries) if (o.id !== c.id && G.diplo.rel[pairKey(c.id, o.id)] == null) G.diplo.rel[pairKey(c.id, o.id)] = 0;
   if (over != null && over >= 0) relAdd(c.id, over, 60);
   note('world', `${c.name} has been established.`, first.id);
+  if (typeof news === 'function') news('founded', { cid: c.id, p: first.id });
   updateCountryAggregates();
   return c;
 }
@@ -1488,6 +1511,8 @@ function monthlyWorld() {
   }
   // AI peace between AIs
   for (const w of [...G.wars]) aiWarEvaluation(w);
+  // quarterly feature stories in the world press
+  if (G.day % 90 === 0 && G.day > 0 && typeof newsFeatures === 'function') newsFeatures();
   for (const p of G.provs) if (p.fallout && p.fallout <= G.day) { p.fallout = 0; markDirty(p); }
   tickOrgsMonthly();
 }
@@ -1509,7 +1534,7 @@ function serialize() {
       o.segs = p.segs.map(g => [g.id, g.t, r1(g.x1), r1(g.z1), r1(g.x2), r1(g.z2), r3(g.prog), Math.round(g.hp), g.rep ? 1 : 0]);
       return o;
     }),
-    orgs: G.orgs || [], countries, divs: G.divs.map(d => { const o = Object.assign({}, d); delete o.st; delete o._vp; delete o._vpProv; return o; }), battles: G.battles, wars: G.wars, diplo: G.diplo, notes: G.notes.slice(0, 40), settings: G.settings,
+    orgs: G.orgs || [], countries, divs: G.divs.map(d => { const o = Object.assign({}, d); delete o.st; delete o._vp; delete o._vpProv; return o; }), battles: G.battles, wars: G.wars, diplo: G.diplo, notes: G.notes.slice(0, 40), news: (G.news || []).slice(0, 60), settings: G.settings,
     editor: !!G.editorMode, scenarioName: G.scenarioName || null,
   }, (k, v) => typeof v === 'number' && !Number.isInteger(v) ? Math.round(v * 1000) / 1000 : v);
 }
@@ -1527,7 +1552,7 @@ function deserialize(json) {
   });
   G.countries = s.countries.map(c => Object.assign({ agg: {}, _provs: [] }, c));
   G.divs = s.divs; G.battles = s.battles; G.orgs = s.orgs || [];
-  for (const d of G.divs) if (!d.st) d.st = divStats(C(d.owner), d.bats, d.tank); G.wars = s.wars; G.diplo = s.diplo; G.notes = s.notes || [];
+  for (const d of G.divs) if (!d.st) d.st = divStats(C(d.owner), d.bats, d.tank); G.wars = s.wars; G.diplo = s.diplo; G.notes = s.notes || []; G.news = s.news || [];
   Object.assign(G.settings, s.settings || {});
   G.scenarioName = s.scenarioName || null;
   G.popups = [];

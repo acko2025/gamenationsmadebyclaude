@@ -352,7 +352,7 @@ function aiDiplomacy(c, pers) {
     if (atWar(c.id, o.id)) continue;
     const r = rel(c.id, o.id);
     if (o.ai) {
-      if (allies < 2 && r > 55 && !hasTreaty('alliance', c.id, o.id) && aiOpinion(o.id, c.id, 'alliance')[0] > 0 && aiOpinion(c.id, o.id, 'alliance')[0] > 0) { addTreaty('alliance', c.id, o.id); note('world', `${c.name} and ${o.name} formed an alliance.`); }
+      if (allies < 2 && r > 55 && !hasTreaty('alliance', c.id, o.id) && aiOpinion(o.id, c.id, 'alliance')[0] > 0 && aiOpinion(c.id, o.id, 'alliance')[0] > 0) { addTreaty('alliance', c.id, o.id); note('world', `${c.name} and ${o.name} formed an alliance.`); if (typeof news === 'function') news('alliance', { a: c.id, b: o.id }); }
       else if (trades < 4 && r > 10 && !hasTreaty('trade', c.id, o.id) && aiOpinion(o.id, c.id, 'trade')[0] > 0) { addTreaty('trade', c.id, o.id); trades++; }
       else if (naps < 4 && r > -10 && bordering(c.id, o.id) && threatOf(c, o.id) > 1.4 && !hasTreaty('nap', c.id, o.id) && aiOpinion(o.id, c.id, 'nap')[0] > 0) { addTreaty('nap', c.id, o.id); naps++; }
     } else if (!o.ai && !G.editorMode) {

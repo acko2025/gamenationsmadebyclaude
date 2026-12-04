@@ -29,6 +29,8 @@ const ICONS = {
   trade: '<path d="M3 16l3 4h12l3-4zM12 3v13M12 3l6 9H12M12 6l-5 7h5"/>',
   orgs: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="7.5" r="2"/><circle cx="7.5" cy="14.5" r="2"/><circle cx="16.5" cy="14.5" r="2"/><path d="M11 9.3l-2.4 3.4M13 9.3l2.4 3.4M9.6 14.5h4.8"/>',
   editor: '<path d="M4 6l5-2 6 2 5-2v14l-5 2-6-2-5 2zM9 4v14M15 6v14"/>',
+  ranks: '<path d="M3 20h18M5 20v-5h4v5M10 20V8h4v12M15 20v-8h4v8M12 3l.9 1.8 2 .3-1.45 1.4.35 2-1.8-.95-1.8.95.35-2L9.1 5.1l2-.3z"/>',
+  news: '<path d="M4 5h13v13a2 2 0 0 0 2 2H6a2 2 0 0 1-2-2zM17 9h3v9a2 2 0 0 1-2 2M7 8h7M7 11h7M7 14h7M7 17h4"/>',
   menu: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>',
   pause: '<path d="M8 5v14M16 5v14"/>', play: '<path d="M7 4l12 8-12 8z"/>',
   food: '<path d="M12 21V9M12 9c-3 0-5-2-5-5 3 0 5 2 5 5zM12 13c3 0 5-2 5-5-3 0-5 2-5 5z"/>',
@@ -570,8 +572,10 @@ function drawUnits(ctx) {
 
 // ---------- HUD ----------
 function buildHUD() {
-  const left = [['overview', 'Country overview'], ['build', 'Construction'], ['military', 'Military'], ['production', 'Production'], ['research', 'Research'], ['diplomacy', 'Diplomacy'], ['orgs', 'Organizations'], ['economy', 'Economy'], ['laws', 'Laws & government'], ['people', 'Population'], ['trade', 'Trade'], ['editor', 'Map editor'], ['menu', 'Game menu']];
+  const left = [['overview', 'Country overview'], ['build', 'Construction'], ['military', 'Military'], ['production', 'Production'], ['research', 'Research'], ['diplomacy', 'Diplomacy'], ['orgs', 'Organizations'], ['ranks', 'Global power ranking'], ['news', 'World news'], ['economy', 'Economy'], ['laws', 'Laws & government'], ['people', 'Population'], ['trade', 'Trade'], ['editor', 'Map editor'], ['menu', 'Game menu']];
   $('#leftbar').innerHTML = left.map(([k, n]) => `<button class="lb" data-act="panel" data-id="${k}" data-tip="${n}" aria-label="${n}">${icon(k)}</button>`).join('');
+  UI.newsSeen = Math.max(0, ...(G.news || []).map(a => a.id));
+  if (typeof newsBadge === 'function') newsBadge();
   $('#modes').innerHTML = Object.entries(MAP_MODES).map(([k, m]) => `<button class="mm ${k === V.mode ? 'on' : ''}" data-act="mapmode" data-id="${k}">${m.name}</button>`).join('');
   $('#speed').innerHTML = `<button class="sp" data-act="pause" data-tip="Pause / resume (Space)" id="btn-pause">${icon('pause')}</button>` + [1, 2, 5, 10].map(s => `<button class="sp" data-act="speed" data-id="${s}" data-tip="Speed ${s}x">${s}x</button>`).join('');
 }
@@ -606,6 +610,7 @@ function renderNotes() {
   $('#notefilters').innerHTML = Object.entries(NOTE_CATS).map(([k, v]) => `<button class="chip ${k === f ? 'on' : ''}" data-act="notefilter" data-id="${k}">${v}</button>`).join('');
   const shortDate = day => { const t = dateOf(day); return `${t.d} ${MONTHS[t.m].slice(0, 3)}<br>${t.y}`; };
   $('#notes').innerHTML = list.map(n => `<div class="note n-${noteCat(n.type)}" ${n.prov >= 0 ? `data-act="gotoprov" data-id="${n.prov}"` : ''}><small>${shortDate(n.day)}</small><span>${esc(n.text)}</span></div>`).join('') || '<p class="muted">Nothing to report.</p>';
+  if (typeof newsBadge === 'function') newsBadge();
   // construction progress summary
   const c = C(G.player);
   if (c) {
@@ -660,6 +665,7 @@ function showNextPopup() {
 function openPanel(id) {
   if (id === 'editor') { closePanel(); startEditor(); return; }
   if (id === 'menu') { openGameMenu(); return; }
+  if (id === 'news') { openNewspaper(); return; }
   UI.panel = UI.panel === id ? null : id;
   document.querySelectorAll('#leftbar .lb').forEach(b => b.classList.toggle('on', b.dataset.id === UI.panel));
   $('#panel').hidden = !UI.panel;
@@ -675,11 +681,45 @@ function renderPanel(force) {
   el.innerHTML = `<header><h2>${PANEL_TITLES[UI.panel]}</h2><button class="x" data-act="closepanel" aria-label="Close panel">×</button></header><div class="pbody">${fn ? fn(C(G.player)) : ''}</div>`;
   el.querySelector('.pbody').scrollTop = st;
 }
-const PANEL_TITLES = { overview: 'Country Overview', build: 'Construction', military: 'Military', production: 'Military Production', research: 'Research', diplomacy: 'Diplomacy', economy: 'Economy', laws: 'Laws & Government', people: 'Population', trade: 'Trade' };
+const PANEL_TITLES = { ranks: 'Global Power Ranking', overview: 'Country Overview', build: 'Construction', military: 'Military', production: 'Military Production', research: 'Research', diplomacy: 'Diplomacy', economy: 'Economy', laws: 'Laws & Government', people: 'Population', trade: 'Trade' };
 const bar = (v, cls) => `<i class="bar ${cls || ''}" style="--v:${Math.round(clamp(v, 0, 1) * 100)}%"></i>`;
 const row = (k, v, tip) => `<div class="row" ${tip ? `data-tip="${tip}"` : ''}><span>${k}</span><b>${v}</b></div>`;
 
+// Global power: each measure is scored against the world leader in it, then weighted
+const RANK_METRICS = {
+  power: { name: 'Power', w: 0 },
+  mil: { name: 'Military', w: 0.35, v: o => strength(o.id) },
+  ind: { name: 'Industry', w: 0.25, v: o => (o.agg.civFac || 0) + (o.agg.milFac || 0) * 1.2 },
+  pop: { name: 'Population', w: 0.15, v: o => o.agg.pop || 0 },
+  land: { name: 'Territory', w: 0.15, v: o => o.nProv || 0 },
+  tech: { name: 'Technology', w: 0.10, v: o => o.techs.length }
+};
+function powerRanking() {
+  const alive = G.countries.filter(o => o.alive && o.nProv > 0);
+  const keys = Object.keys(RANK_METRICS).filter(k => k !== 'power');
+  const max = {};
+  for (const k of keys) max[k] = Math.max(1e-9, ...alive.map(o => RANK_METRICS[k].v(o)));
+  return alive.map(o => {
+    const r = { c: o, power: 0 };
+    for (const k of keys) { r[k] = RANK_METRICS[k].v(o); r.power += RANK_METRICS[k].w * r[k] / max[k] * 100; }
+    return r;
+  });
+}
 const PANELS = {
+  ranks(c) {
+    const sort = UI.rankSort || 'power';
+    const rows = powerRanking().sort((x, y) => y[sort] - x[sort] || y.power - x.power);
+    const mine = rows.findIndex(r => r.c.id === c.id);
+    const show = rows.slice(0, 30);
+    if (mine >= 30) show.push(rows[mine]);
+    const val = (r, k) => k === 'power' ? Math.round(r.power) : fmt(r[k]);
+    const top = rows[0] ? rows[0].power : 1;
+    return `<div class="rk-me">${flagImg(c, 42, 28)}<div><b>${mine >= 0 ? '#' + (mine + 1) : '—'}</b> <span>of ${rows.length} nations</span><small>${esc(c.name)} · power ${mine >= 0 ? Math.round(rows[mine].power) : 0} · ranked by ${RANK_METRICS[sort].name.toLowerCase()}</small></div></div>
+      <div class="seg">${Object.entries(RANK_METRICS).map(([k, m]) => `<button class="chip ${k === sort ? 'on' : ''}" data-act="ranksort" data-id="${k}">${m.name}</button>`).join('')}</div>
+      <table class="tbl rk"><tr><th>#</th><th>Nation</th><th>${sort === 'power' ? 'Power' : RANK_METRICS[sort].name}</th></tr>
+      ${show.map(r => { const i = rows.indexOf(r); return `<tr class="${r.c.id === c.id ? 'rk-mine' : ''}" data-act="gotoprov" data-id="${r.c.capital}"><td class="rk-n">${i + 1}</td><td><span class="rk-c">${flagImg(r.c, 24, 16)}<span>${esc(r.c.name)}<small>${ERAS[r.c.era].name} · ${r.c.nProv} provinces${atWar(c.id, r.c.id) ? ' · <b class="bad">at war</b>' : allied(c.id, r.c.id) && r.c.id !== c.id ? ' · <b class="good">ally</b>' : ''}</small></span></span></td><td class="rk-v"><b>${val(r, sort)}</b>${sort === 'power' ? bar(r.power / Math.max(1, top), r.c.id === c.id ? 'g' : '') : ''}</td></tr>`; }).join('')}</table>
+      <p class="muted">Power weighs military ${RANK_METRICS.mil.w * 100}%, industry ${RANK_METRICS.ind.w * 100}%, population ${RANK_METRICS.pop.w * 100}%, territory ${RANK_METRICS.land.w * 100}% and technology ${RANK_METRICS.tech.w * 100}%, each measured against the world leader. Click a nation to find it on the map.</p>`;
+  },
   overview(c) {
     const wars = G.wars.filter(w => w.att.includes(c.id) || w.def.includes(c.id));
     return `<div class="ovhead">${flagImg(c, 96, 64)}<div><h3>${esc(c.name)}</h3><p class="muted">${esc(GOVERNMENTS[c.gov].name)} · ${esc(c.ideology)}<br>Ruler: ${esc(c.leader)}</p>
@@ -844,6 +884,7 @@ const hostOnly = () => { if (isClient()) { toast('Only the host controls time in
 const after = r => { showRes(r); renderPanel(true); renderBottom(); refreshTop(); return r; };
 const ACT = {
   panel: el => openPanel(el.dataset.id), closepanel: () => closePanel(),
+  ranksort: el => { UI.rankSort = el.dataset.id; renderPanel(true); },
   mapmode: el => { V.mode = el.dataset.id; document.querySelectorAll('#modes .mm').forEach(b => b.classList.toggle('on', b.dataset.id === V.mode)); G.mapDirty = true; UI.lastMap = 0; },
   pause: () => { if (hostOnly()) return; G.paused = !G.paused; refreshTop(); },
   speed: el => { if (hostOnly()) return; G.speed = +el.dataset.id; G.paused = false; refreshTop(); },

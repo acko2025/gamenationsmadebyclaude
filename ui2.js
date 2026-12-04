@@ -474,14 +474,17 @@ const CHEATS = {
     return err || `War declared on ${C(t).name}.`;
   }],
   peace: ['End all your wars (white peace)', c => { for (const w of G.wars.filter(w => w.att.includes(c.id) || w.def.includes(c.id))) makePeace(w, {}); }],
+  alive: [c => `Country alive: ${c.immortal ? 'ON' : 'OFF'}<small>Your country can never capitulate or be wiped out</small>`, c => { c.immortal = !c.immortal; return c.immortal ? `Country alive is ON: ${c.name} will never capitulate or fall.` : 'Country alive is OFF.'; }],
 };
 function openCheats() {
   if (NET.role) return toast('Cheats are turned off in multiplayer games.');
   if (UI.phase !== 'game' && UI.phase !== 'province') return;
   const body = document.createElement('div');
-  body.innerHTML = `<p class="muted">Applies to ${esc(C(G.player).name)}. Hotkey: <b>%</b> (Shift + 5).</p><div class="qb">${Object.entries(CHEATS).map(([k, [label]]) => `<button class="bcard" data-cheat="${k}"><b>${label}</b></button>`).join('')}</div>`;
+  const lbl = l => typeof l === 'function' ? l(C(G.player)) : l;
+  body.innerHTML = `<p class="muted">Applies to ${esc(C(G.player).name)}. Hotkey: <b>%</b> (Shift + 5).</p><div class="qb">${Object.entries(CHEATS).map(([k, [label]]) => `<button class="bcard" data-cheat="${k}"><b>${lbl(label)}</b></button>`).join('')}</div>`;
   body.querySelectorAll('[data-cheat]').forEach(b => b.onclick = () => {
     const msg = CHEATS[b.dataset.cheat][1](C(G.player));
+    if (typeof CHEATS[b.dataset.cheat][0] === 'function') b.querySelector('b').innerHTML = lbl(CHEATS[b.dataset.cheat][0]);
     G.mapDirty = true; UI.lastMap = 0; refreshTop(); renderPanel(true); renderBottom();
     toast(msg || 'Done.');
   });

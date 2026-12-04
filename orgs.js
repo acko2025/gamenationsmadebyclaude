@@ -52,6 +52,7 @@ function foundOrg(cid, spec) {
   const o = { id: nid(), name: spec.name, type: spec.type, desc: spec.desc || '', color, flag: spec.flag || orgDefaultFlag(spec.type, color), founder: cid, members: [cid], founded: G.day };
   G.orgs.push(o);
   note('world', `${C(cid).name} founded the ${o.name}.`, C(cid).capital);
+  if (typeof news === 'function') news('org', { cid, o });
   return o;
 }
 function removeFromOrg(o, cid) {

@@ -181,6 +181,7 @@ input[type=color] { width: 32px; height: 26px; padding: 0 2px; background: #0f14
 .bcard.on small { color: #5b4f35; }
 .bcard.lock { opacity: .38; cursor: not-allowed; }
 .bcard small { font-size: .8em; }
+.bcard b small { display: block; font-weight: 500; }
 .ttree { display: flex; flex-direction: column; gap: 10px; }
 .tera h5 { font-size: 1.15em; color: var(--paper); margin-bottom: 4px; }
 .tcol { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; }
@@ -290,6 +291,45 @@ body[data-phase=battle] #leftbar, body[data-phase=battle] #panel, body[data-phas
 .bs > div { flex: 1; }
 .result { font-family: var(--display); font-size: 1.4em; color: var(--paper); margin: 0; }
 
+/* --- global power ranking --- */
+.rk-me { display: flex; gap: 12px; align-items: center; background: var(--field2); box-shadow: var(--bevel); padding: 8px 10px; margin: 8px 0; }
+.rk-me b { font-family: var(--display); font-weight: 400; font-size: 1.9em; color: var(--paper); line-height: 1; }
+.rk-me small { display: block; }
+.rk td { vertical-align: middle; }
+.rk-n { width: 2em; color: var(--paper2); font-weight: 700; }
+.rk-c { display: flex; gap: 8px; align-items: center; }
+.rk-c small { display: block; font-size: .8em; }
+.rk-v { width: 34%; text-align: right; }
+.rk-v .bar { margin-top: 2px; }
+.rk tr.rk-mine td { background: rgba(143,191,122,.12); }
+.rk tr.rk-mine .rk-n { color: var(--good); }
+
+/* --- world news: a printed broadsheet --- */
+.lb { position: relative; }
+.lb[data-n]::after { content: attr(data-n); position: absolute; top: 2px; right: 2px; min-width: 14px; height: 14px; padding: 0 3px; box-sizing: border-box; background: var(--signal2); color: #fff4e6; font: 700 9px/14px var(--body); text-align: center; box-shadow: 0 0 0 1px #060807; }
+.modal.news { width: min(1000px, 100%); }
+.modal.news .mbody { padding: 10px; }
+.paper { background: #ece2c6 radial-gradient(ellipse at 50% 40%, #f3ead2, #dccfa9); color: #1d1a14; padding: 14px 20px 6px; box-shadow: inset 0 0 0 1px #b9a77a, inset 0 0 50px rgba(110,80,30,.22); }
+.masthead { text-align: center; border-bottom: 4px double #1d1a14; margin-bottom: 12px; }
+.mh-name { font-family: var(--display); font-size: 2.8em; line-height: 1; letter-spacing: .02em; }
+.mh-line { display: flex; justify-content: space-between; gap: 10px; border-top: 1px solid #1d1a14; margin-top: 8px; padding: 4px 0; font: 700 .74em var(--body); letter-spacing: .14em; text-transform: uppercase; }
+.art { break-inside: avoid; padding-bottom: 10px; margin-bottom: 12px; border-bottom: 1px solid rgba(29,26,20,.35); }
+.art h3 { font-family: var(--display); font-size: 1.3em; line-height: 1.08; color: #1d1a14; margin: 2px 0 3px; }
+.art.lead { text-align: center; border-bottom: 2px solid #1d1a14; }
+.art.lead h3 { font-size: 2.15em; }
+.art.lead p:not(.sub):not(.meta) { text-align: left; max-width: 62ch; margin-left: auto; margin-right: auto; font-size: 1.08em; }
+.art p { font-family: 'IM Fell English', Georgia, serif; font-size: 1em; line-height: 1.38; margin: 4px 0; text-align: justify; hyphens: auto; }
+.art .sub { font-style: italic; color: #4a3f2a; }
+.art.lead .sub, .art.lead .meta { text-align: center; }
+.art .meta { font: 600 .74em var(--body); letter-spacing: .08em; text-transform: uppercase; color: #6b5c3c; text-align: left; }
+.art .meta a { color: #8a2f19; cursor: pointer; text-decoration: underline; }
+.nfl { display: flex; gap: 4px; margin-bottom: 4px; }
+.art.lead .nfl { justify-content: center; }
+.cols { column-count: 3; column-gap: 22px; column-rule: 1px solid rgba(29,26,20,.3); }
+.quiet { font-family: 'IM Fell English', Georgia, serif; font-style: italic; text-align: center; padding: 30px 0; }
+@media (max-width: 900px) { .cols { column-count: 2; } }
+@media (max-width: 600px) { .cols { column-count: 1; } .mh-name { font-size: 2em; } .art.lead h3 { font-size: 1.6em; } .paper { padding: 10px 12px 4px; } }
+
 /* --- overlays --- */
 #tooltip { position: fixed; z-index: 50; max-width: 300px; background: #0c100e; box-shadow: 0 0 0 1px var(--edge), 0 6px 20px rgba(0,0,0,.6); border-top: 2px solid var(--gilt); padding: 6px 9px; pointer-events: none; font-size: .9em; }
 #toasts { position: fixed; bottom: calc(128px * var(--ui)); left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 4px; align-items: center; z-index: 40; pointer-events: none; }
@@ -380,6 +420,7 @@ body[data-phase=battle] #leftbar, body[data-phase=battle] #panel, body[data-phas
 <script src="ui.js"></script>
 <script src="ui2.js"></script>
 <script src="orgs.js"></script>
+<script src="news.js"></script>
 
 <style>
 /* standalone app: keep the HUD clear of the notch and home indicator */
