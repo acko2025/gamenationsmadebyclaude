@@ -528,12 +528,15 @@ function openSettings() {
   modal('Settings', `<div class="form">
     <label>Graphics quality (province view)<select id="st-q"><option value="low">Low — no shadows, fewer trees</option><option value="medium">Medium</option><option value="high">High — dense forests, sharp shadows</option></select></label>
     <label>Interface scale <output id="st-uo">${Math.round(s.uiScale * 100)}%</output><input type="range" id="st-u" min="80" max="130" step="5" value="${Math.round(s.uiScale * 100)}"></label>
+    <label>Country name size <output id="st-no">${Math.round((s.nameScale || 1) * 100)}%</output><input type="range" id="st-n" min="50" max="150" step="10" value="${Math.round((s.nameScale || 1) * 100)}"></label>
+    <label class="chk"><input type="checkbox" id="st-s" ${s.smooth ? 'checked' : ''}> Smooth mode for slower computers (Chromebooks)</label>
     <label class="chk"><input type="checkbox" id="st-a" ${s.autosave ? 'checked' : ''}> Autosave every new year</label>
     <label class="chk"><input type="checkbox" id="st-p" ${s.pauseOnEvents ? 'checked' : ''}> Pause on important events</label>
     <label class="chk"><input type="checkbox" id="st-g" ${s.growthDefault ? 'checked' : ''}> Settlements grow on their own (new provinces)</label></div>`,
-  [{ label: 'Apply', fn: () => { s.quality = $('#st-q').value; s.uiScale = +$('#st-u').value / 100; s.autosave = $('#st-a').checked; s.pauseOnEvents = $('#st-p').checked; s.growthDefault = $('#st-g').checked; applyUiScale(); storageSet('cop_settings', JSON.stringify(s)); toast('Settings saved.'); } }, { label: 'Cancel' }]);
+  [{ label: 'Apply', fn: () => { s.quality = $('#st-q').value; s.uiScale = +$('#st-u').value / 100; s.autosave = $('#st-a').checked; s.pauseOnEvents = $('#st-p').checked; s.growthDefault = $('#st-g').checked; s.nameScale = +$('#st-n').value / 100; s.smooth = $('#st-s').checked; applyUiScale(); resize(); storageSet('cop_settings', JSON.stringify(s)); toast('Settings saved.'); } }, { label: 'Cancel' }]);
   $('#st-q').value = s.quality;
   $('#st-u').oninput = e => { $('#st-uo').textContent = e.target.value + '%'; };
+  $('#st-n').oninput = e => { $('#st-no').textContent = e.target.value + '%'; };
 }
 // phones get a smaller kit on top of the player's chosen scale
 const PHONE_MQ = matchMedia('(max-width: 760px), (max-height: 520px)');
@@ -798,7 +801,11 @@ function boot() {
   mapCv = $('#map'); mapCtx = mapCv.getContext('2d');
   bmpCv = document.createElement('canvas'); bmpCv.width = MW; bmpCv.height = MH; bmpCtx = bmpCv.getContext('2d');
   bmpData = bmpCtx.createImageData(MW, MH);
-  try { Object.assign(G.settings, JSON.parse(storageGet('cop_settings') || '{}')); } catch (e) { /* defaults */ }
+  let saved = {};
+  try { saved = JSON.parse(storageGet('cop_settings') || '{}') || {}; } catch (e) { /* defaults */ }
+  Object.assign(G.settings, saved);
+  // Chromebooks start in smooth mode unless the player has chosen otherwise
+  if (!('smooth' in saved) && /CrOS/.test(navigator.userAgent)) G.settings.smooth = true;
   applyUiScale();
   bindMapInput();
   resize();

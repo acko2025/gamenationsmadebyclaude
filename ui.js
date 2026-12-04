@@ -308,8 +308,12 @@ function rebuildBitmap() {
 }
 
 // ---------- country labels ----------
-let labels = [], labelsKey = '';
+let labels = [], labelsKey = '', labelsCheckT = 0;
 function computeLabels() {
+  // borders change at most a few times a second: no need to check all provinces every frame
+  const t = performance.now();
+  if (labelsKey && t - labelsCheckT < 400) return;
+  labelsCheckT = t;
   const key = G.provs.map(p => p.owner).join(',') + G.countries.map(c => c.name).join('');
   if (key === labelsKey) return;
   labelsKey = key;
@@ -339,8 +343,52 @@ function computeLabels() {
     const len = hi - lo + 24, thick = phi - plo + 20;
     const name = c.name.toUpperCase();
     const size = clamp(Math.min(len / (name.length * 0.78), thick * 0.55), 5, 64);
-    labels.push({ c, x: mx, y: my, ang, size, name, area: bestA });
+    labels.push({ c, x: mx, y: my, ang, size, name, area: bestA, len, fit: 0 });
   }
+  // big countries claim their space first; smaller names that would collide are skipped
+  labels.sort((a, b) => b.area - a.area);
+}
+// Measure each name once with whatever font the device actually has (the fallback font on some
+// school computers is much wider than the map font). Width grows in step with font size, so one
+// measurement gives the width at any size.
+let labelGen = 0, placed = [], placedKey = '';
+function measureLabel(ctx, L) {
+  if (L.wper && L.gen === labelGen) return;
+  ctx.font = `100px 'IM Fell English SC', Georgia, serif`;
+  if ('letterSpacing' in ctx) ctx.letterSpacing = '18px';
+  L.wper = (ctx.measureText(L.name).width || 100) / 100; L.gen = labelGen;
+  const room = L.len * 0.92;
+  L.fit = Math.min(L.size, room / L.wper);          // largest size that still fits inside the country
+}
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { labelGen++; });
+// do two rotated name boxes overlap? (separating-axis test on their real, tilted shapes)
+function boxesHit(A, B) {
+  for (const ang of [A.a, A.a + Math.PI / 2, B.a, B.a + Math.PI / 2]) {
+    const ux = Math.cos(ang), uy = Math.sin(ang);
+    const r = X => X.w * Math.abs(Math.cos(X.a) * ux + Math.sin(X.a) * uy) + X.h * Math.abs(-Math.sin(X.a) * ux + Math.cos(X.a) * uy);
+    if (Math.abs((B.x - A.x) * ux + (B.y - A.y) * uy) > r(A) + r(B) - 1) return false;
+  }
+  return true;
+}
+// Decide which names to show and how big. Bigger countries go first; a name that would sit on
+// another is shrunk step by step and only left out if it would become unreadably small.
+function placeLabels(ctx) {
+  const MINPX = 7, ns = G.settings.nameScale || 1, out = [], boxes = [];
+  for (const L of labels) {
+    measureLabel(ctx, L);
+    const full = L.size * ns;
+    if (full * V.scale < MINPX) continue;                 // the country is a speck at this zoom
+    let size = Math.min(full, Math.max(L.fit * ns, MINPX / V.scale));
+    if (size * V.scale > 160) continue;
+    for (let f = 1; ; f *= 0.8) {
+      const sz = size * f, px = sz * V.scale;
+      if (px < MINPX) break;                              // shows once you zoom in a little
+      // letters sit a bit inside the em box, so trim the height a little
+      const b = { x: L.x * V.scale, y: L.y * V.scale, a: L.ang, w: L.wper * sz * V.scale / 2, h: px * 0.36 };
+      if (!boxes.some(o => boxesHit(o, b))) { boxes.push(b); out.push({ L, size: sz }); break; }
+    }
+  }
+  return out;
 }
 
 // ---------- map drawing ----------
@@ -384,12 +432,13 @@ function drawMap(now) {
   }
   // country names
   if (['political', 'diplomatic', 'war', 'technology'].includes(V.mode)) {
-    for (const L of labels) {
-      const px = L.size * V.scale;
-      if (px < 7 || px > 160) continue;
+    // where each name goes and how big only changes with zoom, borders or the Name size setting
+    const key = V.scale + '|' + (G.settings.nameScale || 1) + '|' + labelsKey + '|' + labelGen;
+    if (key !== placedKey) { placedKey = key; placed = placeLabels(ctx); }
+    for (const { L, size } of placed) {
+      ctx.font = `${size}px 'IM Fell English SC', Georgia, serif`;
+      if ('letterSpacing' in ctx) ctx.letterSpacing = (size * 0.18) + 'px';
       ctx.save(); ctx.translate(L.x, L.y); ctx.rotate(L.ang);
-      ctx.font = `${L.size}px 'IM Fell English SC', Georgia, serif`;
-      if ('letterSpacing' in ctx) ctx.letterSpacing = (L.size * 0.18) + 'px';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillStyle = 'rgba(24,18,10,0.55)'; ctx.fillText(L.name, 0, 0);
       ctx.restore();
@@ -1115,7 +1164,8 @@ function frame(t) {
     if (G.popups.length) showNextPopup();
   }
   if (UI.phase === 'province' || UI.phase === 'battle') p3Frame(dt, UI.keys);
-  else if (G.geo) drawMap(t);
+  // smooth mode redraws the map every other frame (about 30 times a second)
+  else if (G.geo && (!G.settings.smooth || (UI.oddFrame = !UI.oddFrame))) drawMap(t);
   slowT -= dt; panelT -= dt;
   if (slowT <= 0 && UI.phase !== 'menu') {
     slowT = 0.25;
@@ -1127,14 +1177,15 @@ function frame(t) {
   requestAnimationFrame(frame);
 }
 function resize() {
-  dpr = Math.min(2, window.devicePixelRatio || 1);
+  // smooth mode draws the map at plain resolution: far fewer pixels on high-density screens
+  dpr = G.settings.smooth ? 1 : Math.min(2, window.devicePixelRatio || 1);
   mapCv.width = Math.floor(mapCv.clientWidth * dpr); mapCv.height = Math.floor(mapCv.clientHeight * dpr);
   p3Resize();
   G.mapDirty = true; UI.lastMap = 0;
 }
 // iOS home-screen apps do not always fire 'resize' on launch, rotation or notch changes: check every frame
 function checkSize() {
-  const d = Math.min(2, window.devicePixelRatio || 1);
+  const d = G.settings.smooth ? 1 : Math.min(2, window.devicePixelRatio || 1);
   if (d !== dpr || mapCv.width !== Math.floor(mapCv.clientWidth * d) || mapCv.height !== Math.floor(mapCv.clientHeight * d)) resize();
 }
 window.addEventListener('keydown', e => {
