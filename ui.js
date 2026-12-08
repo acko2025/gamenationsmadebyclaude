@@ -621,7 +621,7 @@ function drawUnits(ctx) {
 
 // ---------- HUD ----------
 function buildHUD() {
-  const left = [['overview', 'Country overview'], ['build', 'Construction'], ['military', 'Military'], ['production', 'Production'], ['research', 'Research'], ['diplomacy', 'Diplomacy'], ['orgs', 'Organizations'], ['ranks', 'Global power ranking'], ['news', 'World news'], ['economy', 'Economy'], ['laws', 'Laws & government'], ['people', 'Population'], ['trade', 'Trade'], ['editor', 'Map editor'], ['menu', 'Game menu']];
+  const left = [['overview', 'Country overview'], ['build', 'Construction'], ['military', 'Military'], ['production', 'Production'], ['research', 'Research'], ['diplomacy', 'Diplomacy'], ['orgs', 'Organizations'], ['decisions', 'Decisions: form nations, space race'], ['politics', 'Politics: ideology, revolts, puppets, embargoes, navy'], ['ranks', 'Global power ranking'], ['achievements', 'Achievements'], ['news', 'World news'], ['economy', 'Economy'], ['laws', 'Laws & government'], ['people', 'Population'], ['trade', 'Trade'], ['editor', 'Map editor'], ['menu', 'Game menu']];
   $('#leftbar').innerHTML = left.map(([k, n]) => `<button class="lb" data-act="panel" data-id="${k}" data-tip="${n}" aria-label="${n}">${icon(k)}</button>`).join('');
   UI.newsSeen = Math.max(0, ...(G.news || []).map(a => a.id));
   if (typeof newsBadge === 'function') newsBadge();

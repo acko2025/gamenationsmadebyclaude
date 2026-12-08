@@ -586,6 +586,8 @@ function updateCountryAggregates() {
     c.agg.workforce += s.workforce * f; c.agg.jobs += s.jobs * f;
   }
 }
+// import prices rise under embargoes and naval blockades (politics.js)
+function IMX(c) { return typeof importMul === 'function' ? importMul(c) : 1; }
 function tickEconomy(c, bonus) {
   const a = c.agg, gov = GOVERNMENTS[c.gov] || GOVERNMENTS.custom, flow = {};
   for (const r of RESOURCES) flow[r] = 0;
@@ -636,7 +638,7 @@ function tickEconomy(c, bonus) {
   if (c.laws.trade !== 'closed') {
     for (const r in c.orders) {
       const amt = c.orders[r]; if (!amt) continue;
-      if (amt > 0) { const price = G.prices[r] * 1.15 * amt; if (c.treasury > price) { c.treasury -= price; flow[r] += amt; c.expense += price; } }
+      if (amt > 0) { const price = G.prices[r] * 1.15 * IMX(c) * amt; if (c.treasury > price) { c.treasury -= price; flow[r] += amt; c.expense += price; } }
       else { const sell = Math.min(-amt, Math.max(0, c.stock[r] + flow[r])); flow[r] -= sell; const gain = G.prices[r] * 0.85 * sell; c.treasury += gain; c.income += gain; }
     }
   }
@@ -644,8 +646,8 @@ function tickEconomy(c, bonus) {
     c.stock[r] = (c.stock[r] || 0) + flow[r];
     if (r === 'elec' || r === 'consumer') { c.stock[r] = Math.max(0, Math.min(c.stock[r], 500)); continue; }
     if (c.stock[r] < 0) {
-      if (c.autoImport && c.laws.trade !== 'closed' && r !== 'food' && c.treasury > 0) { const pay = -c.stock[r] * G.prices[r] * 1.3; c.treasury -= pay; c.expense += pay; c.stock[r] = 0; }
-      else if (r === 'food' && c.autoImport && c.laws.trade !== 'closed' && c.treasury > 50) { const pay = -c.stock.food * G.prices.food * 1.4; c.treasury -= pay; c.expense += pay; c.stock.food = 0; }
+      if (c.autoImport && c.laws.trade !== 'closed' && r !== 'food' && c.treasury > 0) { const pay = -c.stock[r] * G.prices[r] * 1.3 * IMX(c); c.treasury -= pay; c.expense += pay; c.stock[r] = 0; }
+      else if (r === 'food' && c.autoImport && c.laws.trade !== 'closed' && c.treasury > 50) { const pay = -c.stock.food * G.prices.food * 1.4 * IMX(c); c.treasury -= pay; c.expense += pay; c.stock.food = 0; }
       else c.stock[r] = 0;
     }
   }
@@ -709,7 +711,7 @@ function tickProduction(c, bonus) {
     for (const r in res) {
       const need = res[r] * units;
       if (c.stock[r] >= need) c.stock[r] -= need;
-      else { const short = need - c.stock[r]; c.stock[r] = 0; c.treasury -= short * G.prices[r] * 1.3; }
+      else { const short = need - c.stock[r]; c.stock[r] = 0; c.treasury -= short * G.prices[r] * 1.3 * IMX(c); }
     }
     L.prog = (L.prog || 0) + units;
     L.rate = units;
@@ -1021,6 +1023,8 @@ function tickMovement() {
     d.prog += sp;
     d.state = 'moving';
     if (d.prog < 1) continue;
+    // an enemy fleet may intercept a troop convoy at sea (politics.js)
+    if (sea && typeof seaInterdict === 'function' && seaInterdict(d, P, next)) continue;
     d.prog = 1;
     const enemies = hostileDivsIn(d.owner, next.id);
     if (enemies.length) { startBattle(d, next, sea); continue; }
@@ -1230,12 +1234,37 @@ function concludeWarByCapitulation(w, winnerSide) {
   for (const h of winners) if (isHuman(h)) popupFor(h, 'Victory', 'The enemy has capitulated and your side has won the war.');
   autoPeace(w, winnerSide);
 }
+// Who gets each occupied province at an AI peace. A victor only keeps land within reach of its own
+// territory (about three provinces, enough for a short sea crossing). Land grabbed by a far-off ally
+// goes to the nearest victor that is close by, and if none is, it stays with its owner. This stops
+// e.g. an African ally that marched into Europe from ending the war owning a piece of Europe.
+const PEACE_REACH = 70;
+function reachableTransfers(winners, provs) {
+  const near = (p, pts) => { for (const q of pts) { const dx = q.cx - p.cx, dy = q.cy - p.cy; if (dx * dx + dy * dy <= PEACE_REACH * PEACE_REACH) return true; } return false; };
+  const dist2 = (p, pts) => { let m = Infinity; for (const q of pts) { const dx = q.cx - p.cx, dy = q.cy - p.cy; m = Math.min(m, dx * dx + dy * dy); } return m; };
+  const land = new Map(winners.map(w => [w, G.provs.filter(q => q.owner === w)]));
+  const out = [], left = new Set(provs);
+  // repeat so a victor can take a block of provinces that grows outward from its border
+  for (let changed = true; changed && left.size;) {
+    changed = false;
+    for (const p of [...left]) {
+      let to = -1;
+      if (land.has(p.controller) && near(p, land.get(p.controller))) to = p.controller;
+      else {
+        let best = Infinity;
+        for (const w of winners) { if (!C(w).alive) continue; const d = dist2(p, land.get(w)); if (d <= PEACE_REACH * PEACE_REACH && d < best) { best = d; to = w; } }
+      }
+      if (to < 0) continue;
+      out.push({ prov: p.id, to }); land.get(to).push(p); left.delete(p); changed = true;
+    }
+  }
+  return out;
+}
 // Victors annex what they occupy (AI-dictated peace)
 function autoPeace(w, winnerSide) {
   if (!G.wars.includes(w)) return;
   const winners = winnerSide === 'att' ? w.att : w.def, losers = winnerSide === 'att' ? w.def : w.att;
-  const transfers = [];
-  for (const p of G.provs) if (losers.includes(p.owner) && winners.includes(p.controller)) transfers.push({ prov: p.id, to: p.controller });
+  const transfers = reachableTransfers(winners, G.provs.filter(p => losers.includes(p.owner) && winners.includes(p.controller)));
   // the war leader always collects its war goal provinces
   const lostBy = {}; for (const t of transfers) { const o = G.provs[t.prov].owner; lostBy[o] = (lostBy[o] || 0) + 1; }
   makePeace(w, { transfers, reparations: [] });
@@ -1515,6 +1544,8 @@ function monthlyWorld() {
   if (G.day % 90 === 0 && G.day > 0 && typeof newsFeatures === 'function') newsFeatures();
   for (const p of G.provs) if (p.fallout && p.fallout <= G.day) { p.fallout = 0; markDirty(p); }
   tickOrgsMonthly();
+  // formable nations, historic events, the space race, victory checks
+  if (typeof historyMonthly === 'function') historyMonthly();
 }
 
 // ------------------------------------------------------------
@@ -1534,7 +1565,7 @@ function serialize() {
       o.segs = p.segs.map(g => [g.id, g.t, r1(g.x1), r1(g.z1), r1(g.x2), r1(g.z2), r3(g.prog), Math.round(g.hp), g.rep ? 1 : 0]);
       return o;
     }),
-    orgs: G.orgs || [], countries, divs: G.divs.map(d => { const o = Object.assign({}, d); delete o.st; delete o._vp; delete o._vpProv; return o; }), battles: G.battles, wars: G.wars, diplo: G.diplo, notes: G.notes.slice(0, 40), news: (G.news || []).slice(0, 60), settings: G.settings,
+    orgs: G.orgs || [], countries, divs: G.divs.map(d => { const o = Object.assign({}, d); delete o.st; delete o._vp; delete o._vpProv; return o; }), battles: G.battles, wars: G.wars, diplo: G.diplo, notes: G.notes.slice(0, 40), news: (G.news || []).slice(0, 60), settings: G.settings, hist: G.hist || null, pol: G.pol || null,
     editor: !!G.editorMode, scenarioName: G.scenarioName || null,
   }, (k, v) => typeof v === 'number' && !Number.isInteger(v) ? Math.round(v * 1000) / 1000 : v);
 }
@@ -1552,7 +1583,7 @@ function deserialize(json) {
   });
   G.countries = s.countries.map(c => Object.assign({ agg: {}, _provs: [] }, c));
   G.divs = s.divs; G.battles = s.battles; G.orgs = s.orgs || [];
-  for (const d of G.divs) if (!d.st) d.st = divStats(C(d.owner), d.bats, d.tank); G.wars = s.wars; G.diplo = s.diplo; G.notes = s.notes || []; G.news = s.news || [];
+  for (const d of G.divs) if (!d.st) d.st = divStats(C(d.owner), d.bats, d.tank); G.wars = s.wars; G.diplo = s.diplo; G.notes = s.notes || []; G.news = s.news || []; G.hist = s.hist || null; G.pol = s.pol || null;
   Object.assign(G.settings, s.settings || {});
   G.scenarioName = s.scenarioName || null;
   G.popups = [];

@@ -292,6 +292,37 @@ body[data-phase=battle] #leftbar, body[data-phase=battle] #panel, body[data-phas
 .result { font-family: var(--display); font-size: 1.4em; color: var(--paper); margin: 0; }
 
 /* --- global power ranking --- */
+/* decisions: formable nations, space program */
+.fm { background: var(--field2); box-shadow: var(--bevel); padding: 7px 9px; margin: 6px 0; }
+.fm.ready { box-shadow: var(--bevel), inset 0 0 0 1px var(--good); }
+.fm-h { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.fm .btnrow { margin-top: 4px; }
+.sp-st { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 2px; border-bottom: 1px solid var(--edge); }
+.sp-st small { display: block; }
+.sp-st.done b { color: var(--good); }
+.sp-s { min-width: 120px; text-align: right; }
+/* end screen */
+.endscreen .es-head { display: flex; gap: 14px; align-items: center; margin-bottom: 10px; }
+.endscreen .es-head h3 { font-family: var(--display); font-weight: 400; font-size: 2em; margin: 0; color: var(--gilt); }
+.endscreen.defeat .es-head h3 { color: var(--bad); }
+.endscreen .es-head p { margin: 2px 0 0; }
+.es-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.es-c { background: var(--field2); box-shadow: var(--bevel); padding: 6px 8px; text-align: center; }
+.es-c b { display: block; font-size: 1.5em; color: var(--paper); font-variant-numeric: tabular-nums; }
+.es-c small { color: var(--muted); }
+.es-chart { width: 100%; height: auto; background: var(--field2); box-shadow: var(--bevel); }
+.es-chart .es-line { fill: none; stroke: var(--gilt); stroke-width: 2; }
+.es-chart .es-area { fill: rgba(196,164,87,.18); stroke: none; }
+.es-chart text { fill: var(--muted); font-size: 10px; }
+.scard.story { border-top-color: var(--signal2); }
+label.inl { display: inline-flex; gap: 6px; align-items: center; margin: 0 0 6px; }
+.ach-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 6px; }
+.ach { background: var(--field2); box-shadow: var(--bevel); padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; opacity: .6; }
+.ach.on { opacity: 1; border-left: 3px solid var(--gilt); }
+.ach b { color: var(--paper); font-weight: 600; }
+.ach small { color: var(--muted); }
+.ach small.good { color: var(--good); }
+@media (max-width: 760px) { .es-grid { grid-template-columns: repeat(2, 1fr); } }
 .rk-me { display: flex; gap: 12px; align-items: center; background: var(--field2); box-shadow: var(--bevel); padding: 8px 10px; margin: 8px 0; }
 .rk-me b { font-family: var(--display); font-weight: 400; font-size: 1.9em; color: var(--paper); line-height: 1; }
 .rk-me small { display: block; }
@@ -421,6 +452,8 @@ body[data-phase=battle] #leftbar, body[data-phase=battle] #panel, body[data-phas
 <script src="ui2.js"></script>
 <script src="orgs.js"></script>
 <script src="news.js"></script>
+<script src="history.js"></script>
+<script src="politics.js"></script>
 
 <style>
 /* standalone app: keep the HUD clear of the notch and home indicator */

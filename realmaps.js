@@ -129,6 +129,39 @@ function realFeatures() {
 const HIST_YEARS = [1200, 1530, 1815, 1880, 1938, 1994];
 const ERA_HIST_YEAR = [1200, 1530, 1815, 1938, 1994, null];
 const UNCLAIMED_RC = 1000;
+const HIST_FILL_OWNER = { Falklands: 'United Kingdom' };
+// Microstates are too small for the border data, so they are stamped onto the map as a dot of land
+// in the years they existed. [name, lon, lat, first year, ISO code]
+const MICROSTATES = [
+  ['San Marino', 12.45, 43.94, 1200, 'sm'], ['Vatican', 12.453, 41.903, 1929, 'va'], ['Monaco', 7.42, 43.74, 1500, 'mc'],
+  ['Liechtenstein', 9.55, 47.14, 1719, 'li'], ['Andorra', 1.52, 42.51, 1278, 'ad'],
+];
+function stampMicrostates(rc, names, codes, P, type, year) {
+  const r = type === 'europe' ? 2.3 : 1.3;
+  for (const [name, lon, lat, from, code] of MICROSTATES) {
+    if (year < from) continue;
+    let idx = names.indexOf(name);
+    // already big enough in the border data? (a pixel or two is too small to see or click)
+    if (idx >= 0) { let n = 0; for (let k = 0; k < rc.length; k++) if (rc[k] === idx) n++; if (n >= r * r * 2.5) continue; }
+    let [cx, cy] = P.fwd(lon, lat);
+    // on a coarse map the dot may fall in the sea: move it to the nearest land
+    if (rc[Math.round(cy) * MW + Math.round(cx)] < 0) {
+      let best = null, bd = 1e9;
+      for (let y = Math.round(cy) - 6; y <= Math.round(cy) + 6; y++) for (let x = Math.round(cx) - 6; x <= Math.round(cx) + 6; x++) {
+        if (x < 0 || y < 0 || x >= MW || y >= MH || rc[y * MW + x] < 0) continue;
+        const d = (x - cx) ** 2 + (y - cy) ** 2; if (d < bd) { bd = d; best = [x, y]; }
+      }
+      if (!best) continue;
+      [cx, cy] = best;
+    }
+    if (idx < 0) { idx = names.length; names.push(name); codes.push(code); }
+    for (let y = Math.floor(cy - r); y <= Math.ceil(cy + r); y++) for (let x = Math.floor(cx - r); x <= Math.ceil(cx + r); x++) {
+      if (x < 0 || y < 0 || x >= MW || y >= MH) continue;
+      const k = y * MW + x;
+      if (rc[k] >= 0 && (x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2 <= r * r) rc[k] = idx;
+    }
+  }
+}
 const HIST_ALIAS = {
   'United Kingdom of Great Britain and Ireland': 'United Kingdom', 'UK': 'United Kingdom', 'United States of America': 'United States', 'USA': 'United States',
   'Byelarus': 'Belarus', 'Korea, Republic of': 'South Korea', 'Zaire': 'DR Congo', 'Burgandy': 'Burgundy', 'Britany': 'Brittany', 'Austria Hungary': 'Austria-Hungary',
@@ -183,11 +216,29 @@ function rasterizeReal(type, histYear) {
   const P = makeProj(REAL_MAPS[type]);
   const modern = realFeatures();
   const rc = rasterFeatures(modern, P, 'evenodd');
-  if (!histYear) return { rc, names: modern.map(f => f.name), codes: modern.map(f => f.code), proj: P, type };
+  if (!histYear) {
+    const names = modern.map(f => f.name), codes = modern.map(f => f.code);
+    stampMicrostates(rc, names, codes, P, type, 2025);
+    return { rc, names, codes, proj: P, type };
+  }
   const hist = histFeatures(histYear);
   const hrc = rasterFeatures(hist, P, 'nonzero');
-  for (let k = 0; k < rc.length; k++) if (rc[k] >= 0) rc[k] = hrc[k] >= 0 ? hrc[k] : UNCLAIMED_RC;
-  return { rc, names: hist.map(f => f.name), codes: hist.map(f => f.code), proj: P, type, hist: histYear };
+  const names = hist.map(f => f.name), codes = hist.map(f => f.code);
+  // 20th-century maps: a modern country the historical data left out (Switzerland in 1994) keeps its land
+  const fill = {};
+  if (histYear >= 1900) {
+    const tot = {}, miss = {};
+    for (let k = 0; k < rc.length; k++) if (rc[k] >= 0) { tot[rc[k]] = (tot[rc[k]] || 0) + 1; if (hrc[k] < 0) miss[rc[k]] = (miss[rc[k]] || 0) + 1; }
+    for (const i in miss) {
+      if (miss[i] / tot[i] < 0.5) continue;
+      const owner = HIST_FILL_OWNER[modern[i].name], oi = owner ? names.indexOf(owner) : -1;
+      if (oi >= 0) fill[i] = oi;
+      else if (!names.includes(modern[i].name)) { fill[i] = names.length; names.push(modern[i].name); codes.push(modern[i].code); }
+    }
+  }
+  for (let k = 0; k < rc.length; k++) if (rc[k] >= 0) rc[k] = hrc[k] >= 0 ? hrc[k] : fill[rc[k]] !== undefined ? fill[rc[k]] : UNCLAIMED_RC;
+  stampMicrostates(rc, names, codes, P, type, histYear);
+  return { rc, names, codes, proj: P, type, hist: histYear };
 }
 function rasterFeatures(feats, P, rule) {
   const cv = document.createElement('canvas'); cv.width = MW; cv.height = MH;
@@ -373,4 +424,10 @@ function realCountryMeta(name, code, rng, histYear) {
   const col = REAL_COLORS[name] || REAL_COLORS[base] || hsl2rgb((Math.abs(strHashW(name)) % 360), 0.32 + (Math.abs(strHashW(name + 'x')) % 30) / 100, 0.42 + (Math.abs(strHashW(name + 'y')) % 20) / 100);
   return { name, adj, culture: adj, color: col, flag: realFlag(name, code, col, histYear), personality: REAL_PERSONALITY[name] || REAL_PERSONALITY[base] || pick(rng, Object.keys(PERSONALITIES)), capital: REAL_CAPITALS[name] || REAL_CAPITALS[base] };
 }
+Object.assign(REAL_CAPITALS, { 'San Marino': [12.45, 43.94], Vatican: [12.453, 41.903], Monaco: [7.42, 43.74], Liechtenstein: [9.52, 47.14], Andorra: [1.52, 42.51] });
+Object.assign(CAPITAL_NAMES, { 'San Marino': 'San Marino', Vatican: 'Vatican City', Monaco: 'Monaco', Liechtenstein: 'Vaduz', Andorra: 'Andorra la Vella' });
+Object.assign(REAL_COLORS, { 'San Marino': [104, 170, 214], Vatican: [226, 196, 72], Monaco: [196, 52, 64], Liechtenstein: [52, 76, 150], Andorra: [204, 160, 52] });
+Object.assign(REAL_PERSONALITY, { 'San Marino': 'neutral', Vatican: 'neutral', Monaco: 'merchant', Liechtenstein: 'neutral', Andorra: 'neutral' });
+Object.assign(DEMONYM, { 'San Marino': 'Sammarinese', Vatican: 'Papal', Monaco: 'Monégasque', Liechtenstein: 'Liechtensteiner', Andorra: 'Andorran' });
+Object.assign(HIST_ALIAS, { 'Tanzania, United Republic of': 'Tanzania' });
 function strHashW(s) { let h = 0; for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) | 0; return h; }

@@ -289,7 +289,7 @@ function aiBuild(c, pers) {
 function aiProduction(c) {
   const shares = [['arms', 0.4], ['artillery', 0.2], ['support', 0.05]];
   if (c.era >= 3) { shares.push(['vehicles', 0.1]); const d = c.designs[c.designs.length - 1]; if (d) shares.push(['tank:' + d.id, 0.25]); if (c.agg.air >= 1) shares.push(['aircraft', 0.1]); }
-  if (c.agg.port >= 1 && (c.equip.ships || 0) < 6) shares.push(['ships', 0.05]);
+  if (c.agg.port >= 1 && (c.equip.ships || 0) < (typeof navyGoal === 'function' ? navyGoal(c) : 6)) shares.push(['ships', typeof navyGoal === 'function' && navyGoal(c) > 12 ? 0.1 : 0.05]);
   if (hasTech(c, 't_nukes') && (c.equip.nukes || 0) < 3) shares.push(['nukes', 0.04]);
   const tot = shares.reduce((s, x) => s + x[1], 0);
   const fac = c.agg.milFac;
@@ -331,14 +331,15 @@ function aiDiplomacy(c, pers) {
     }
   }
   // Considering war
-  if (!inWar(c.id) && !c.justifying && G.day - c.lastWar > 500 && c.stability > 40 && c.overlord < 0 && rng() < 0.3 * pers.war) {
-    const nbs = others.filter(o => bordering(c.id, o.id) && !allied(c.id, o.id) && !sharePeaceOrg(c.id, o.id) && o.overlord !== c.id && rel(c.id, o.id) < 50 && !(G.diplo.truces[pairKey(c.id, o.id)] > G.day));
+  if (!inWar(c.id) && !c.justifying && !c.micro && G.day - c.lastWar > 500 && c.stability > 40 && c.overlord < 0 && rng() < 0.3 * pers.war * (typeof diffAggro === 'function' ? diffAggro() : 1)) {
+    const nbs = others.filter(o => !o.micro && bordering(c.id, o.id) && !allied(c.id, o.id) && !sharePeaceOrg(c.id, o.id) && o.overlord !== c.id && rel(c.id, o.id) < 50 && !(G.diplo.truces[pairKey(c.id, o.id)] > G.day));
     let best = null, bs = 0;
     for (const o of nbs) {
       const ratio = sideStrength(c.id) / sideStrength(o.id);
       const claims = G.provs.filter(p => p.owner === o.id && (p.core || []).includes(c.id)).length;
       let s = (ratio - 1.3) * pers.war + (-rel(c.id, o.id) - 10) / 50 + claims * 0.4 - (hasTreaty('nap', c.id, o.id) ? 1 : 0);
       if (!o.ai && G.day < 240) s -= 2; // grace period for human players at game start
+      if (!o.ai && typeof coalitionWarBonus === 'function') s += coalitionWarBonus(c, o);
       if (s > bs) { bs = s; best = o; }
     }
     if (best && bs > 0.4 && c.pp >= 50) diploAction(c.id, best.id, 'justify');
@@ -489,7 +490,7 @@ function aiWarEvaluation(w) {
       { label: 'Fight on' }], true);
   } else if (ps <= -50) {
     w.lastOffer = G.day;
-    const terms = { transfers: G.provs.filter(p => p.owner === human && enemies.includes(p.controller)).map(p => ({ prov: p.id, to: p.controller })) };
+    const terms = { transfers: reachableTransfers(enemies, G.provs.filter(p => p.owner === human && enemies.includes(p.controller))) };
     popupFor(human, 'Enemy Demands', `${C(enemyLeader).name} demands that you cede the ${terms.transfers.length} provinces they occupy in exchange for peace (war score ${ps}).`, [
       { label: 'Accept their terms', fn: () => { if (G.wars.includes(w)) makePeace(w, terms); } },
       { label: 'Refuse' }], true);
