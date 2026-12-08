@@ -18,7 +18,7 @@ function orgsOf(cid) { return (G.orgs || []).filter(o => o.members.includes(cid)
 function sharePeaceOrg(a, b) { return (G.orgs || []).some(o => o.type === 'peace' && o.members.includes(a) && o.members.includes(b)); }
 function militaryOrgPartners(cid) {
   const s = new Set();
-  for (const o of G.orgs || []) if (o.type === 'military' && o.members.includes(cid)) o.members.forEach(m => m !== cid && s.add(m));
+  for (const o of G.orgs || []) if ((o.type === 'military' || o.type === 'hre') && o.members.includes(cid)) o.members.forEach(m => m !== cid && s.add(m));
   return s;
 }
 // Per-country bonuses from all organizations, recomputed once per day
@@ -141,14 +141,14 @@ function aiOrgs(c) {
     foundOrg(c.id, { name: orgName(type, c, rng), type, color: hsl2rgb(rng() * 360, 0.45, 0.42), flag: null });
   }
   for (const o of G.orgs) {
-    if (o.founder !== c.id || o.members.length >= 10 || rng() > 0.5) continue;
+    if (o.founder !== c.id || o.type === 'hre' || o.members.length >= 10 || rng() > 0.5) continue;
     const cands = G.countries.filter(x => x.alive && !o.members.includes(x.id) && (bordering(c.id, x.id) || rel(c.id, x.id) > 30));
     let best = null, bs = 0;
     for (const x of cands) { const s = x.ai ? orgOpinion(x.id, o)[0] : rel(c.id, x.id) - 40; if (s > bs) { bs = s; best = x; } }
     if (best) orgInvite(o, c.id, best.id);
   }
   // leave organizations that no longer suit us
-  for (const o of mine) if (o.founder !== c.id && orgOpinion(c.id, Object.assign({}, o, { members: o.members.filter(m => m !== c.id) }))[0] < -40 && rng() < 0.2) removeFromOrg(o, c.id);
+  for (const o of mine) if (o.founder !== c.id && o.type !== 'hre' && orgOpinion(c.id, Object.assign({}, o, { members: o.members.filter(m => m !== c.id) }))[0] < -40 && rng() < 0.2) removeFromOrg(o, c.id);
 }
 function tickOrgsMonthly() {
   for (const o of G.orgs || []) {

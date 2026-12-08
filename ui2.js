@@ -71,9 +71,10 @@ function setupDialog(mode, preset) {
     <label id="s-bwrap">Borders<select id="s-borders"><option value="auto">Historical — matching the starting era</option>${HIST_YEARS.map(y => `<option value="${y}">Historical — ${y}</option>`).join('')}<option value="modern">Today's borders</option></select></label>
     <p class="muted" id="s-realnote" hidden>Every state on a real map is playable and flies its real flag. Land no state claimed in that year is open for colonization.</p>
     <label>Starting era<select id="s-era">${ERAS.map(e => `<option value="${e.id}">${e.name} (${e.year})</option>`).join('')}</select></label>
+    <label>Difficulty<select id="s-diff"><option value="easy">Easy — weaker, calmer AI</option><option value="normal" selected>Normal</option><option value="hard">Hard — stronger AI that gangs up on the leader</option></select></label>
     <p class="muted">${mode === 'create' ? 'After the world is generated you will design your nation and choose its capital.' : mode === 'editor' ? 'The world opens in the map editor.' : 'After the world is generated, pick a nation to lead.'}</p></div>`;
   const m = modal(mode === 'editor' ? 'New map' : 'New world', html, [
-    { label: 'Generate world', fn: () => { const p = { seed: +$('#s-seed').value || 1, mapType: $('#s-map').value, nCountries: +$('#s-n').value, era: +$('#s-era').value, borders: $('#s-borders').value }; loading('Shaping continents…', () => { buildWorld(p); afterGenerate(mode); }); } },
+    { label: 'Generate world', fn: () => { const p = { seed: +$('#s-seed').value || 1, mapType: $('#s-map').value, nCountries: +$('#s-n').value, era: +$('#s-era').value, borders: $('#s-borders').value, difficulty: $('#s-diff').value }; loading('Shaping continents…', () => { buildWorld(p); afterGenerate(mode); }); } },
     { label: 'Cancel' }]);
   m.querySelector('#s-map').value = pr.mapType; m.querySelector('#s-era').value = pr.era; m.querySelector('#s-borders').value = pr.borders || 'auto';
   const syncReal = () => { const r = isRealMap(m.querySelector('#s-map').value); m.querySelector('#s-nwrap').hidden = r; m.querySelector('#s-realnote').hidden = !r; m.querySelector('#s-bwrap').hidden = !r; };
