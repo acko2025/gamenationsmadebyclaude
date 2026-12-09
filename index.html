@@ -448,6 +448,11 @@ label.inl { display: inline-flex; gap: 6px; align-items: center; margin: 0 0 6px
   <div id="loading" hidden><span>Loading…</span></div>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// remember any game file that fails to load or crashes while loading (checked after the last script)
+window.__wonErr = [];
+addEventListener('error', function (e) { var t = e.target; if (t && t.tagName === 'SCRIPT') { if (!/cdnjs/.test(t.src)) window.__wonErr.push('could not load ' + t.src); } else if (e.message) window.__wonErr.push(e.message); }, true);
+</script>
 <script src="data.js"></script>
 <script src="world.js"></script>
 <script src="worlddata.js"></script>
@@ -466,6 +471,30 @@ label.inl { display: inline-flex; gap: 6px; align-items: center; margin: 0 0 6px
 <script src="history.js"></script>
 <script src="politics.js"></script>
 <script src="extras.js"></script>
+<script>
+// If the browser mixed old and new game files (an old offline copy, or a half-finished upload), clear the
+// saved copies and reload once. If that does not help, say so instead of running a half-broken game.
+(function () {
+  var need = ['buildWorld', 'renderPanel', 'openPeace', 'historyMonthly', 'polState', 'extrasMonthly'];
+  var missing = need.filter(function (n) { return typeof window[n] !== 'function'; });
+  var ok = !missing.length && !window.__wonErr.length;
+  var healed = null;
+  try { healed = sessionStorage.getItem('won_heal'); if (ok) sessionStorage.removeItem('won_heal'); else sessionStorage.setItem('won_heal', '1'); } catch (e) { /* private mode */ }
+  if (ok) return;
+  console.warn('War Of Nations: game files out of step', missing, window.__wonErr);
+  if (!healed) {
+    var jobs = [];
+    if (window.caches) jobs.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }));
+    if (navigator.serviceWorker) jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); }));
+    Promise.all(jobs).catch(function () {}).then(function () { location.reload(); });
+    return;
+  }
+  var b = document.createElement('div');
+  b.style.cssText = 'position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:9999;background:#5a1f1a;color:#fff3e0;border:1px solid #e0a060;border-radius:8px;padding:12px 16px;font:15px sans-serif;max-width:92vw;box-shadow:0 6px 24px #000a';
+  b.innerHTML = '<b>Some game files are out of date or did not load.</b><br>If you just updated the game, wait a minute and press <b>Ctrl+Shift+R</b> to reload it fully. <button style="margin-left:8px" onclick="location.reload()">Reload</button>';
+  document.body.appendChild(b);
+})();
+</script>
 
 <style>
 /* standalone app: keep the HUD clear of the notch and home indicator */
