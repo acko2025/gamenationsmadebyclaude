@@ -398,17 +398,31 @@ function openPeace(w) {
   };
   const render = () => {
     const t = cost();
+    const quick = id => `<div class="seg"><button type="button" class="chip" data-q="all" data-e="${id}">Take all</button><button type="button" class="chip" data-q="occ" data-e="${id}">Occupied only</button><button type="button" class="chip" data-q="fit" data-e="${id}" data-tip="The most valuable provinces your war score can pay for, occupied ones first">Best I can afford</button><button type="button" class="chip" data-q="none" data-e="${id}">Clear</button></div>`;
     let html = `<div class="row"><span>War score available</span><b class="${avail > 0 ? 'good' : 'bad'}">${avail >= 200 ? 'Total victory' : avail}</b></div><div class="row"><span>Cost of demands</span><b class="${t > avail ? 'bad' : ''}">${t}</b></div>${bar(t / Math.max(1, avail), t > avail ? 'r' : '')}`;
+    if (enemies.length > 1) html += `<h4>All enemies</h4>${quick(-1)}`;
     for (const e of enemies) {
       const E = C(e);
       const ps = G.provs.filter(p => p.owner === e).sort((a, b) => ((b.controller === c.id) - (a.controller === c.id)) || provValue(b) - provValue(a));
       const cults = [...new Set(ps.map(p => p.culture).filter(k => k !== E.culture && k !== 'Unsettled'))];
-      html += `<h4>${flagImg(E, 24, 16)} ${esc(E.name)}</h4><div class="seg"><button type="button" class="chip ${sel.puppet.has(e) ? 'on' : ''}" data-pup="${e}">Make subject (${30 + E.nProv * 2})</button><button type="button" class="chip ${sel.rep.has(e) ? 'on' : ''}" data-rep="${e}">War reparations (12)</button>${cults.map(k => `<button type="button" class="chip ${sel.release.has(e + '|' + k) ? 'on' : ''}" data-rel="${e}|${esc(k)}">Release ${esc(k)} (15)</button>`).join('')}</div>
+      html += `<h4>${flagImg(E, 24, 16)} ${esc(E.name)}</h4>${quick(e)}<div class="seg"><button type="button" class="chip ${sel.puppet.has(e) ? 'on' : ''}" data-pup="${e}">Make subject (${30 + E.nProv * 2})</button><button type="button" class="chip ${sel.rep.has(e) ? 'on' : ''}" data-rep="${e}">War reparations (12)</button>${cults.map(k => `<button type="button" class="chip ${sel.release.has(e + '|' + k) ? 'on' : ''}" data-rel="${e}|${esc(k)}">Release ${esc(k)} (15)</button>`).join('')}</div>
         <div class="plist">${ps.map(p => `<label class="pp ${p.controller === c.id ? 'occ' : ''}"><input type="checkbox" data-prov="${p.id}" ${sel.provs.has(p.id) ? 'checked' : ''}> ${esc(p.name)}${E.capital === p.id ? ' ★' : ''} <small>${provDemandCost(w, side, p)}</small></label>`).join('')}</div>`;
     }
     html += '<p class="muted">Highlighted provinces are occupied by you and cost less. The enemy accepts if your demands do not exceed the war score.</p>';
     body.innerHTML = html;
     body.querySelectorAll('[data-prov]').forEach(i => i.onchange = () => { const id = +i.dataset.prov; i.checked ? sel.provs.add(id) : sel.provs.delete(id); render(); });
+    body.querySelectorAll('[data-q]').forEach(b => b.onclick = () => {
+      const e = +b.dataset.e, q = b.dataset.q;
+      const ps = G.provs.filter(p => e < 0 ? enemies.includes(p.owner) : p.owner === e);
+      for (const p of ps) sel.provs.delete(p.id);
+      if (q === 'all') for (const p of ps) sel.provs.add(p.id);
+      else if (q === 'occ') for (const p of ps) { if (p.controller === c.id) sel.provs.add(p.id); }
+      else if (q === 'fit') {
+        let left = avail - cost();
+        for (const p of [...ps].sort((a, b) => ((b.controller === c.id) - (a.controller === c.id)) || provValue(b) - provValue(a))) { const k = provDemandCost(w, side, p); if (k <= left) { sel.provs.add(p.id); left -= k; } }
+      }
+      render();
+    });
     body.querySelectorAll('[data-pup]').forEach(b => b.onclick = () => { const e = +b.dataset.pup; sel.puppet.has(e) ? sel.puppet.delete(e) : sel.puppet.add(e); render(); });
     body.querySelectorAll('[data-rep]').forEach(b => b.onclick = () => { const e = +b.dataset.rep; sel.rep.has(e) ? sel.rep.delete(e) : sel.rep.add(e); render(); });
     body.querySelectorAll('[data-rel]').forEach(b => b.onclick = () => { const k = b.dataset.rel; sel.release.has(k) ? sel.release.delete(k) : sel.release.add(k); render(); });

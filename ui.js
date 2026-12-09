@@ -264,7 +264,7 @@ function modeColor(p) {
       const r = rel(pl, p.owner) / 100;
       return r >= 0 ? [lerp(150, 90, r), lerp(150, 170, r), lerp(140, 100, r)] : [lerp(150, 170, -r), lerp(150, 90, -r), lerp(140, 80, -r)];
     }
-    case 'religion': return [[214, 182, 80], [122, 86, 150], [90, 140, 200], [110, 160, 110]][RELIGIONS.indexOf(p.religion)] || unclaimed;
+    case 'religion': return (typeof relColor === 'function' ? relColor(p.religion) : [[214, 182, 80], [122, 86, 150], [90, 140, 200], [110, 160, 110]][RELIGIONS.indexOf(p.religion)]) || unclaimed;
     case 'culture': { if (p.culture === 'Unsettled') return unclaimed; const h = strHash(p.culture); return hsl2rgb(Math.abs(h) % 360, 0.38, 0.55); }
     case 'resource': {
       const d = p.dep, best = Object.entries(d).sort((a, b) => b[1] - a[1])[0];
@@ -621,7 +621,7 @@ function drawUnits(ctx) {
 
 // ---------- HUD ----------
 function buildHUD() {
-  const left = [['overview', 'Country overview'], ['build', 'Construction'], ['military', 'Military'], ['production', 'Production'], ['research', 'Research'], ['diplomacy', 'Diplomacy'], ['orgs', 'Organizations'], ['decisions', 'Decisions: form nations, space race'], ['politics', 'Politics: ideology, revolts, puppets, embargoes, navy'], ['ranks', 'Global power ranking'], ['achievements', 'Achievements'], ['news', 'World news'], ['economy', 'Economy'], ['laws', 'Laws & government'], ['people', 'Population'], ['trade', 'Trade'], ['editor', 'Map editor'], ['menu', 'Game menu']];
+  const left = [['overview', 'Country overview'], ['build', 'Construction'], ['military', 'Military'], ['production', 'Production'], ['research', 'Research'], ['diplomacy', 'Diplomacy'], ['orgs', 'Organizations'], ['decisions', 'Decisions: form nations, space race'], ['politics', 'Politics: ideology, revolts, puppets, embargoes, navy'], ['leaders', 'Leaders & spies: ruler, heir, generals'], ['faith', 'Faith & culture'], ['world', 'The world: council, wonders, seasons, replay'], ['ranks', 'Global power ranking'], ['achievements', 'Achievements'], ['news', 'World news'], ['economy', 'Economy'], ['laws', 'Laws & government'], ['people', 'Population'], ['trade', 'Trade'], ['editor', 'Map editor'], ['menu', 'Game menu']];
   $('#leftbar').innerHTML = left.map(([k, n]) => `<button class="lb" data-act="panel" data-id="${k}" data-tip="${n}" aria-label="${n}">${icon(k)}</button>`).join('');
   UI.newsSeen = Math.max(0, ...(G.news || []).map(a => a.id));
   if (typeof newsBadge === 'function') newsBadge();

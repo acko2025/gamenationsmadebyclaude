@@ -774,7 +774,7 @@ function tickMonthlyCountry(c, bonus) {
       if (pos) { p.buildings.push({ id: nid(), t: t2, x: pos.x, z: pos.z, r: pos.r, lvl: 1, prog: 0, hp: 100, organic: true }); markDirty(p); }
     }
     // Local unrest
-    let happy = c.stability + (p.culture !== c.culture ? -18 : 0) + (p.religion !== c.religion ? -6 : 0) + (p.support || 0) * -1;
+    let happy = c.stability + (p.culture !== c.culture ? -18 * (typeof cultMul === 'function' ? cultMul(c) : 1) : 0) + (p.religion !== c.religion ? -6 : 0) + (p.support || 0) * -1;
     p.unrest = clamp((p.unrest || 0) + (happy < 25 ? (25 - happy) * 0.15 : -2), 0, 100);
   }
   // Rebellions and civil wars
@@ -1565,7 +1565,7 @@ function serialize() {
       o.segs = p.segs.map(g => [g.id, g.t, r1(g.x1), r1(g.z1), r1(g.x2), r1(g.z2), r3(g.prog), Math.round(g.hp), g.rep ? 1 : 0]);
       return o;
     }),
-    orgs: G.orgs || [], countries, divs: G.divs.map(d => { const o = Object.assign({}, d); delete o.st; delete o._vp; delete o._vpProv; return o; }), battles: G.battles, wars: G.wars, diplo: G.diplo, notes: G.notes.slice(0, 40), news: (G.news || []).slice(0, 60), settings: G.settings, hist: G.hist || null, pol: G.pol || null,
+    orgs: G.orgs || [], countries, divs: G.divs.map(d => { const o = Object.assign({}, d); delete o.st; delete o._vp; delete o._vpProv; return o; }), battles: G.battles, wars: G.wars, diplo: G.diplo, notes: G.notes.slice(0, 40), news: (G.news || []).slice(0, 60), settings: G.settings, hist: G.hist || null, pol: G.pol || null, ext: G.ext || null,
     editor: !!G.editorMode, scenarioName: G.scenarioName || null,
   }, (k, v) => typeof v === 'number' && !Number.isInteger(v) ? Math.round(v * 1000) / 1000 : v);
 }
@@ -1583,7 +1583,7 @@ function deserialize(json) {
   });
   G.countries = s.countries.map(c => Object.assign({ agg: {}, _provs: [] }, c));
   G.divs = s.divs; G.battles = s.battles; G.orgs = s.orgs || [];
-  for (const d of G.divs) if (!d.st) d.st = divStats(C(d.owner), d.bats, d.tank); G.wars = s.wars; G.diplo = s.diplo; G.notes = s.notes || []; G.news = s.news || []; G.hist = s.hist || null; G.pol = s.pol || null;
+  for (const d of G.divs) if (!d.st) d.st = divStats(C(d.owner), d.bats, d.tank); G.wars = s.wars; G.diplo = s.diplo; G.notes = s.notes || []; G.news = s.news || []; G.hist = s.hist || null; G.pol = s.pol || null; G.ext = s.ext || null;
   Object.assign(G.settings, s.settings || {});
   G.scenarioName = s.scenarioName || null;
   G.popups = [];

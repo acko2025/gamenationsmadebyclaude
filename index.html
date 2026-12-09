@@ -132,7 +132,7 @@ input[type=color] { width: 32px; height: 26px; padding: 0 2px; background: #0f14
 #speed { display: flex; gap: 0; box-shadow: 0 0 0 1px #060807; }
 .sp { background: linear-gradient(#2f3a31, #232b25); border: 0; min-width: 32px; height: 28px; font-weight: 700; font-size: .82em; display: grid; place-items: center; box-shadow: inset 0 1px 0 var(--edge-hi), inset -1px 0 0 #0b0e0c; }
 .sp.on { background: var(--paper); color: var(--ink); }
-#leftbar { position: absolute; left: 0; top: var(--top); bottom: 0; width: calc(52px * var(--ui)); background: #121713 var(--hatch); box-shadow: inset -1px 0 0 #0a0d0b, 1px 0 0 #2f3a31; display: flex; flex-direction: column; padding: 6px 5px; gap: 4px; box-sizing: border-box; }
+#leftbar { overflow-y: auto; scrollbar-width: none; position: absolute; left: 0; top: var(--top); bottom: 0; width: calc(52px * var(--ui)); background: #121713 var(--hatch); box-shadow: inset -1px 0 0 #0a0d0b, 1px 0 0 #2f3a31; display: flex; flex-direction: column; padding: 6px 5px; gap: 4px; box-sizing: border-box; }
 .lb { height: calc(40px * var(--ui)); background: linear-gradient(#273029, #1d241f); border: none; color: var(--paper2); display: grid; place-items: center; box-shadow: var(--bevel); }
 .lb:hover { background: linear-gradient(#323d34, #252e27); color: var(--fg); }
 .lb.on { background: var(--paper); color: var(--ink); box-shadow: inset 0 0 0 1px #8d7c52, 0 0 0 1px #060807; }
@@ -317,6 +317,17 @@ body[data-phase=battle] #leftbar, body[data-phase=battle] #panel, body[data-phas
 .scard.story { border-top-color: var(--signal2); }
 label.inl { display: inline-flex; gap: 6px; align-items: center; margin: 0 0 6px; }
 .ach-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 6px; }
+.trait { display: inline-block; padding: 1px 7px; margin: 3px 3px 0 0; border-radius: 10px; background: #2c3a2e; color: #cfe3c4; font-size: 0.82em; }
+.trait.bad { background: #4a2626; color: #f0c4bc; }
+.gbar { margin: -2px 0 6px; }
+#tutbox { position: fixed; left: 50%; bottom: calc(118px * var(--ui, 1)); transform: translateX(-50%); width: min(440px, 92vw); z-index: 60; background: #161c17f2; border: 1px solid #b89a4a; border-radius: 8px; padding: 10px 14px; box-shadow: 0 6px 24px #000a; color: #efe6cf; }
+#tutbox small { display: block; color: #b89a4a; text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.72em; }
+#tutbox b { display: block; font-size: 1.1em; margin: 2px 0 4px; }
+#tutbox p { margin: 0 0 8px; line-height: 1.4; }
+#tutbox .btnrow { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+.tl canvas { width: 100%; height: auto; border-radius: 6px; background: #182632; display: block; }
+.tl-bar { display: flex; gap: 10px; align-items: center; margin: 8px 0 4px; }
+.tl-bar input { flex: 1; }
 .ach { background: var(--field2); box-shadow: var(--bevel); padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; opacity: .6; }
 .ach.on { opacity: 1; border-left: 3px solid var(--gilt); }
 .ach b { color: var(--paper); font-weight: 600; }
@@ -454,6 +465,7 @@ label.inl { display: inline-flex; gap: 6px; align-items: center; margin: 0 0 6px
 <script src="news.js"></script>
 <script src="history.js"></script>
 <script src="politics.js"></script>
+<script src="extras.js"></script>
 
 <style>
 /* standalone app: keep the HUD clear of the notch and home indicator */

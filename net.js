@@ -265,7 +265,7 @@ function lightApply(dirty) {
     return d;
   });
   G.battles = Object.values(S.battles); G.wars = Object.values(S.wars);
-  G.diplo = S.diplo; G.orgs = S.orgs || []; G.notes = S.notes || []; G.news = S.news || G.news || []; G.hist = S.hist || G.hist; G.pol = S.pol || G.pol; G.day = S.day; G.prices = S.prices; G.weather = S.weather || G.weather;
+  G.diplo = S.diplo; G.orgs = S.orgs || []; G.notes = S.notes || []; G.news = S.news || G.news || []; G.hist = S.hist || G.hist; G.pol = S.pol || G.pol; G.ext = S.ext || G.ext; if (typeof syncReligions === 'function' && G.ext) syncReligions(); G.day = S.day; G.prices = S.prices; G.weather = S.weather || G.weather;
   G.nextId = S.nextId; G.netPopups = S.netPopups || [];
   G._bord = null; G.mapDirty = true;
 }
