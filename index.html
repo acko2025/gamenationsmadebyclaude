@@ -451,7 +451,8 @@ label.inl { display: inline-flex; gap: 6px; align-items: center; margin: 0 0 6px
 <script>
 // remember any game file that fails to load or crashes while loading (checked after the last script)
 window.__wonErr = [];
-addEventListener('error', function (e) { var t = e.target; if (t && t.tagName === 'SCRIPT') { if (!/cdnjs/.test(t.src)) window.__wonErr.push('could not load ' + t.src); } else if (e.message) window.__wonErr.push(e.message); }, true);
+var GAME_JS = /\/(data|world|worlddata|flags|histmaps|realmaps|sim|ai|commands|net|province3d|ui|ui2|orgs|news|history|politics|extras)\.js(\?|$)/;
+addEventListener('error', function (e) { var t = e.target; if (t && t.tagName === 'SCRIPT') { if (GAME_JS.test(t.src)) window.__wonErr.push('could not load ' + t.src); } else if (e.message && GAME_JS.test(e.filename || '') && !window.__wonStarted) window.__wonErr.push(e.message + ' (' + e.filename + ':' + e.lineno + ')'); }, true);
 </script>
 <script src="data.js"></script>
 <script src="world.js"></script>
@@ -480,6 +481,7 @@ addEventListener('error', function (e) { var t = e.target; if (t && t.tagName ==
   var ok = !missing.length && !window.__wonErr.length;
   var healed = null;
   try { healed = sessionStorage.getItem('won_heal'); if (ok) sessionStorage.removeItem('won_heal'); else sessionStorage.setItem('won_heal', '1'); } catch (e) { /* private mode */ }
+  window.__wonStarted = true;
   if (ok) return;
   console.warn('War Of Nations: game files out of step', missing, window.__wonErr);
   if (!healed) {
