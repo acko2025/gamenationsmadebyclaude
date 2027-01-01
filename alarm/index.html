@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Alarm clock</title>
+<meta name="claude:search" content="An alarm clock that rings out loud in the browser. Pick a time, a label, repeat days and a sound, then keep the page open; when the time comes it rings until stopped or snoozed. Shows a turquoise twin-bell clock with live hands on a yellow ground. Also works as a wake-up timer or reminder.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffc933,#2b1638);--ink:light-dark(#2b1638,#fff3d6);--panel:light-dark(#fff,#3d2450);--line:light-dark(#8b7896,#9a82aa);--hot:#d92f4b;--body:#13a3a0;--shade:#0b7f80}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip}
+main{max-width:1080px;margin:auto;padding:24px 20px 48px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 40px;align-items:start}
+h1{font-size:34px;line-height:1.05;margin:0;grid-column:1/-1}h2{font-size:20px;margin:0 0 8px}p{margin:0}
+.clock{text-align:center}.clock svg{width:100%;max-width:400px;max-height:54vh;display:block;margin:auto}
+#now{font-size:38px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+form{background:var(--panel);border-radius:20px;padding:20px;display:grid;gap:14px}
+label,legend{font-weight:500;font-size:15px}fieldset{border:0;padding:0;margin:0}
+input,select,button{font:inherit;color:inherit}
+input[type=time],input[type=text],select{display:block;width:100%;min-height:46px;border:2px solid var(--line);border-radius:12px;background:transparent;padding:6px 12px;margin-top:4px}
+select option{background:var(--panel)}
+#time{font-size:34px;font-weight:700;min-height:64px}
+input[type=range]{width:100%;height:44px;accent-color:var(--body);margin:0}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+button{min-height:44px;border:2px solid var(--line);border-radius:12px;background:transparent;padding:6px 14px;cursor:pointer;font-weight:500}
+.main{background:var(--hot);border-color:var(--hot);color:#fff;font-weight:700}
+:focus-visible{outline:3px solid var(--body);outline-offset:2px}
+.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-top:4px}
+.days label{position:relative;text-align:center}.days input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:pointer}
+.days span{display:block;line-height:40px;border:2px solid var(--line);border-radius:10px;font-size:14px}
+.days input:checked+span{background:var(--shade);border-color:var(--shade);color:#fff}.days input:focus-visible+span{outline:3px solid var(--body);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px}.row>.main{flex:1}
+section{grid-column:1/-1}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:12px 0;border-top:2px solid var(--ink)}
+li b{font-size:30px;line-height:1.1;font-variant-numeric:tabular-nums}li div{flex:1 1 170px;overflow-wrap:anywhere}li.off b,li.off div{opacity:.65}
+#status{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+#ring{position:fixed;inset:0;z-index:5;width:100%;height:100%;max-width:none;max-height:none;border:0;background:var(--hot);color:#fff;padding:24px;text-align:center;overflow:auto}
+#ring[open]{display:grid;place-content:center;gap:16px;justify-items:center}
+#ring h2{font-size:clamp(56px,16vw,120px);line-height:1;margin:0}#ring p{font-size:22px;overflow-wrap:anywhere}
+#ring button{min-height:64px;min-width:150px;font-size:20px;border-color:#fff}#stop{background:#fff;color:#a81730}
+#ring :focus-visible{outline-color:#fff}
+.shake{animation:s .12s infinite alternate;transform-origin:200px 380px}@keyframes s{from{transform:rotate(-2deg)}to{transform:rotate(2deg)}}
+@media(max-width:640px){main{grid-template-columns:minmax(0,1fr)}.clock svg{max-height:32vh}}
+@media(prefers-reduced-motion:reduce){.shake{animation:none}}
+</style></head><body>
+<main>
+<h1>Alarm clock</h1>
+<div id="status"><p id="stext"></p><button id="unlock" type="button" class="main" hidden>Turn sound on</button></div>
+<div class="clock">
+<svg viewBox="0 0 400 420" role="img" aria-label="Twin-bell alarm clock showing the current time"><g id="body">
+<path d="M110 340 82 402M290 340l28 62" stroke="#0b5f66" stroke-width="20" stroke-linecap="round"/>
+<path d="M140 62Q200-10 260 62" fill="none" stroke="#0b5f66" stroke-width="12"/>
+<path d="M200 90V45" stroke="#0b5f66" stroke-width="10"/><circle cx="200" cy="44" r="15" fill="#d92f4b"/>
+<g id="bell"><path d="M62 128A56 56 0 0 1 158 72Z" fill="#d92f4b"/><path d="M72 104A50 50 0 0 1 116 66" fill="none" stroke="#ff8b98" stroke-width="7" stroke-linecap="round"/></g><path d="M338 128A56 56 0 0 0 242 72Z" fill="#b51f3b"/>
+<circle cx="200" cy="230" r="150" fill="#0b7f80"/><circle cx="196" cy="226" r="145" fill="#13a3a0"/><circle cx="200" cy="230" r="121" fill="#0b6a6e"/><circle cx="200" cy="232" r="116" fill="#fff"/>
+<g id="ticks" fill="#2b1638" font-family="Rubik,sans-serif" font-weight="700" font-size="25" text-anchor="middle"></g>
+<path id="ha" d="M200 230V166" stroke="#d92f4b" stroke-width="5" stroke-linecap="round"/>
+<path id="hh" d="M200 238V172" stroke="#2b1638" stroke-width="12" stroke-linecap="round"/>
+<path id="hm" d="M200 240V142" stroke="#2b1638" stroke-width="7" stroke-linecap="round"/>
+<path id="hs" d="M200 250V134" stroke="#13a3a0" stroke-width="3" stroke-linecap="round"/><circle cx="200" cy="230" r="9" fill="#2b1638"/></g></svg>
+<p id="now"></p><p id="next"></p></div>
+<form id="form"><h2 id="ftitle" style="margin:0">Set an alarm</h2>
+<label>Time<input id="time" type="time" required></label>
+<div class="row" id="quick"><button type="button" data-m="5">In 5 min</button><button type="button" data-m="15">In 15 min</button><button type="button" data-m="60">In 1 hour</button></div>
+<label>Label<input id="name" type="text" maxlength="60" placeholder="Wake up" autocomplete="off"></label>
+<fieldset><legend>Repeat (leave empty to ring once)</legend><div class="days" id="days"></div></fieldset>
+<div class="two"><label>Sound<select id="sound"><option value="bell">Ringing bell</option><option value="beep">Digital beep</option><option value="chime">Soft chime</option></select></label>
+<label>Snooze for<select id="snz"><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="15">15 minutes</option></select></label></div>
+<label>Volume<input id="vol" type="range" min="10" max="100" value="80"></label>
+<div class="row"><button class="main" id="save">Set alarm</button><button type="button" id="test">Test sound</button><button type="button" id="cancel" hidden>Cancel</button></div></form>
+<section><h2>Your alarms</h2><p id="msg" role="status"></p><button id="undo" type="button" hidden>Undo delete</button><p id="empty">No alarms yet. Pick a time and press Set alarm.</p><ul id="list"></ul></section>
+</main>
+<dialog id="ring" aria-labelledby="rtime"><h2 id="rtime"></h2><p id="rname"></p><p id="rmute" hidden>Tap anywhere to hear it</p><div class="row"><button id="snooze" type="button">Snooze</button><button id="stop" type="button">Stop</button></div></dialog>
+<script>{
+const $=i=>document.getElementById(i),KEY='alarm-clock-v1',LATE=30*6e4,D=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],ORDER=[1,2,3,4,5,6,0];
+let alarms=[],editing=null,gone=null,due=[],ctx,gain,src,testEnd=0,timer;
+const load=()=>{try{const a=JSON.parse(localStorage.getItem(KEY));if(Array.isArray(a))alarms=a}catch{}};
+const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(alarms))}catch{}};
+const show=t=>new Date(t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+const hm=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+const clockTime=s=>{const[h,m]=s.split(':').map(Number);return new Date(2024,0,1,h,m)};
+// Next matching local time after "from"; built from date parts so clock changes are handled.
+function nextAt(a,from=Date.now()){const[h,m]=a.time.split(':').map(Number),n=new Date(from);
+ for(let i=0;i<9;i++){const d=new Date(n.getFullYear(),n.getMonth(),n.getDate()+i,h,m);if(d>from&&(!a.days.length||a.days.includes(d.getDay())))return+d}}
+const left=ms=>{const m=Math.max(1,Math.ceil(ms/6e4)),d=Math.floor(m/1440),h=Math.floor(m%1440/60),r=m%60;return[d&&d+' d',h&&h+' h',r&&r+' min'].filter(Boolean).join(' ')};
+const daysText=a=>{const k=ORDER.filter(x=>a.days.includes(x)).join('');return!k?'Once':k.length===7?'Every day':k==='12345'?'Weekdays':k==='60'?'Weekends':ORDER.filter(x=>a.days.includes(x)).map(x=>D[x]).join(', ')};
+
+// Sound: each tone is a short buffer that loops, so it keeps ringing in a background tab.
+function unlock(){try{if(!ctx){if(navigator.audioSession)navigator.audioSession.type='playback';ctx=new(window.AudioContext||window.webkitAudioContext)();gain=ctx.createGain();gain.connect(ctx.destination);ctx.onstatechange=status}
+ if(ctx.state!=='running')return ctx.resume().then(status,()=>{})}catch{}return Promise.resolve()}
+function tone(kind){const r=ctx.sampleRate,b=ctx.createBuffer(1,r*2,r),x=b.getChannelData(0),T=2*Math.PI;
+ const hit=(at,parts,decay,amp)=>{for(let i=Math.floor(at*r),j=0;i<x.length;i++,j++){const t=j/r;let v=0;for(const[f,g]of parts)v+=g*Math.sin(T*f*t);x[i]+=v*amp*Math.min(1,t*400)*Math.exp(-t*decay)}};
+ if(kind==='bell')for(let k=0;k<26;k++)hit(k/18,[[k%2?1480:1320,.5],[k%2?3120:2790,.35],[4700,.2]],22,.7);
+ else if(kind==='chime')[523,659,784,1047].forEach((f,k)=>hit(k*.28,[[f,.7],[f*2,.2]],3.5,.45));
+ else for(let k=0;k<4;k++){const s=Math.floor(k*.17*r),n=Math.floor(.1*r);for(let j=0;j<n;j++){const t=j/r;x[s+j]=(Math.sin(T*2000*t)+Math.sin(T*6000*t)/3)*.7*Math.min(1,j/150,(n-j)/150)}}
+ for(let i=0;i<400;i++)x[x.length-1-i]*=i/400;return b}
+function play(kind,vol){quiet();if(!ctx)return;gain.gain.value=(vol/100)**2;src=ctx.createBufferSource();src.buffer=tone(kind);src.loop=true;src.connect(gain);src.start()}
+function quiet(){if(src){try{src.stop()}catch{}src.disconnect();src=null}testEnd=0;$('test').textContent='Test sound'}
+
+function status(){const ok=ctx?.state==='running',any=alarms.some(a=>a.on);$('unlock').hidden=ok||!any;
+ $('stext').textContent=any&&!ok?'Sound is blocked until you tap the page.':'Keep this page open and your device awake, with the volume up.';$('rmute').hidden=ok}
+function draw(){alarms.sort((a,b)=>a.time<b.time?-1:1);$('empty').hidden=alarms.length>0;$('undo').hidden=!gone;
+ $('list').replaceChildren(...alarms.map(a=>{const li=document.createElement('li'),b=document.createElement('b'),d=document.createElement('div');li.className=a.on?'':'off';
+  b.textContent=show(clockTime(a.time));d.textContent=[a.name,daysText(a),a.on&&a.snoozed?'snoozed until '+show(a.at):''].filter(Boolean).join(' · ');
+  const bt=(t,f,l)=>{const e=document.createElement('button');e.type='button';e.textContent=t;e.setAttribute('aria-label',l+' '+b.textContent+' alarm');e.onclick=f;return e};
+  const tog=bt(a.on?'On':'Off',()=>{a.on=!a.on;a.snoozed=false;if(a.on)a.at=nextAt(a);change()},'Switch '+(a.on?'off':'on'));
+  if(a.on)tog.style.cssText='background:var(--shade);color:#fff;border-color:var(--shade)';
+  li.append(b,d,tog,bt('Edit',()=>edit(a),'Edit'),bt('Delete',()=>{alarms=alarms.filter(x=>x!==a);gone=a;if(editing===a.id)reset();change()},'Delete'));return li}));
+ status();face()}
+function change(){store();draw()}
+function reset(){editing=null;$('ftitle').textContent='Set an alarm';$('save').textContent='Set alarm';$('cancel').hidden=true;$('name').value=''}
+const picked=()=>[...document.querySelectorAll('#days input:checked')].map(e=>+e.value);
+const readForm=()=>({time:$('time').value,name:$('name').value.trim(),days:picked(),sound:$('sound').value,snz:+$('snz').value,vol:+$('vol').value});
+function fill(a){$('time').value=a.time;$('name').value=a.name;$('sound').value=a.sound;$('snz').value=a.snz;$('vol').value=a.vol;document.querySelectorAll('#days input').forEach(e=>e.checked=a.days.includes(+e.value))}
+function edit(a){fill(a);editing=a.id;$('ftitle').textContent='Edit alarm';$('save').textContent='Save changes';$('cancel').hidden=false;$('time').focus();$('form').scrollIntoView({block:'nearest'})}
+
+const turn=(i,d)=>$(i).setAttribute('transform',`rotate(${d} 200 230)`);
+function face(){const n=new Date(),s=n.getSeconds(),m=n.getMinutes()+s/60,h=n.getHours()%12+m/60;turn('hs',s*6);turn('hm',m*6);turn('hh',h*30);
+ $('now').textContent=n.toLocaleTimeString([],{hour:'numeric',minute:'2-digit',second:'2-digit'});
+ const a=alarms.filter(x=>x.on).sort((x,y)=>x.at-y.at)[0];$('ha').style.display=a?'':'none';
+ if(a){const d=new Date(a.at);turn('ha',(d.getHours()%12+d.getMinutes()/60)*30)}
+ $('next').textContent=a?(a.at>n?`Next alarm ${show(a.at)}, in ${left(a.at-n)}`:'Ringing now'):'No alarm set';
+ if(!due.length)document.title=a?`${show(a.at)} alarm`:'Alarm clock'}
+function finish(a){a.snoozed=false;if(a.days.length)a.at=nextAt(a);else a.on=false}
+function tick(){const n=Date.now();let missed=false;
+ for(const a of alarms)if(a.on&&n>=a.at&&!due.includes(a.id)){
+  if(n-a.at>LATE){$('msg').textContent=`Missed the ${show(a.at)} alarm because this page was closed or asleep.`;finish(a);missed=true}
+  else{due.push(a.id);ring()}}
+ if(missed)change();else face();
+ if(due.length)document.title=Math.floor(n/1000)%2?'Alarm!':'Wake up!';
+ if(testEnd&&n>testEnd)quiet()}
+function ring(){const l=alarms.filter(a=>due.includes(a.id)),a=l[0];if(!a)return;$('rtime').textContent=show(a.at);$('rname').textContent=l.map(x=>x.name||'Alarm').join(', ');$('snooze').textContent=`Snooze ${a.snz} min`;
+ $('body').classList.add('shake');if(!$('ring').open)$('ring').showModal();$('stop').focus();unlock();if(l.length===1||!src)play(a.sound,a.vol);status()}
+function hush(){quiet();due=[];$('body').classList.remove('shake');$('ring').close()}
+function end(snooze){const l=alarms.filter(a=>due.includes(a.id));hush();for(const a of l)if(snooze){a.at=Date.now()+a.snz*6e4;a.snoozed=true}else finish(a);
+ change()}
+
+$('days').innerHTML=ORDER.map(d=>`<label><input type="checkbox" id="day${d}" value="${d}" aria-label="${D[d]}"><span>${D[d]}</span></label>`).join('');
+$('ticks').innerHTML=Array.from({length:12},(_,i)=>{const t=(i+1)*Math.PI/6;return`<text x="${200+92*Math.sin(t)}" y="${241-92*Math.cos(t)}">${i+1}</text>`}).join('');
+$('time').value=hm(Date.now()+36e5);
+for(const e of['click','keydown'])document.addEventListener(e,unlock,true);
+$('form').onsubmit=e=>{e.preventDefault();const f=readForm(),old=alarms.find(x=>x.id===editing),a=old||{id:Date.now().toString(36)+Math.random().toString(36).slice(2,6)};
+ Object.assign(a,f,{on:true,snoozed:false});a.at=nextAt(a);if(!old)alarms.push(a);gone=null;quiet();reset();$('msg').textContent=`Alarm set. It rings in ${left(a.at-Date.now())}.`;change()};
+$('quick').onclick=e=>{const m=e.target.dataset.m;if(!m)return;$('time').value=hm(Date.now()+m*6e4);document.querySelectorAll('#days input').forEach(x=>x.checked=false)};
+$('test').onclick=async()=>{if(testEnd)return quiet();await unlock();play($('sound').value,+$('vol').value);testEnd=Date.now()+4000;$('test').textContent='Stop test'};
+$('vol').oninput=()=>{if(testEnd)gain.gain.value=($('vol').value/100)**2};
+$('cancel').onclick=reset;$('undo').onclick=()=>{if(gone.on&&gone.at<=Date.now())gone.at=nextAt(gone);alarms.push(gone);gone=null;change()};
+$('stop').onclick=()=>end(false);$('snooze').onclick=()=>end(true);$('ring').oncancel=e=>e.preventDefault();
+addEventListener('storage',e=>{if(e.key!==KEY)return;load();if(due.length&&!alarms.some(a=>due.includes(a.id)&&a.on&&a.at<=Date.now()))hush();draw()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();awake()}});
+// Keep the screen on where the browser allows it.
+async function awake(){try{await navigator.wakeLock?.request('screen')}catch{}}
+function start(d){load();if(d?.alarms&&!alarms.length)alarms=d.alarms;if(d?.form){fill(d.form);if(d.editing){const a=alarms.find(x=>x.id===d.editing);if(a){edit(a);fill(d.form)}}}
+ draw();tick();awake();
+ // A worker keeps one-second ticks going when the tab is in the background.
+ timer=setInterval(tick,1000);try{const w=new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),1000)'],{type:'text/javascript'})));w.onmessage=()=>{clearInterval(timer);tick()}}catch{}}
+const hot=window.claude?.hot;hot?.snapshot?.(()=>({alarms,editing,form:readForm()}));
+if(hot?.ready)hot.ready(start);else start(hot?.data);
+}</script></body></html>
